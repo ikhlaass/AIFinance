@@ -1,40 +1,95 @@
 @import "tailwindcss";
 
-:root {
-  --primary: #0ea5e9;
-  --bg-main: #0b0e14;
-  --sidebar-bg: #0d1117;
-  --card-bg: #151921;
-  --card-border: rgba(255, 255, 255, 0.05);
-  --text-main: #ffffff;
-  --text-muted: #94a3b8;
-  --sidebar-active: #1e293b;
-}
+/* ============================================================
+   AIFinance — Design System
+   Identity: hybrid violet→blue gradient, cyan accent.
+   Light-default, with a .dark override on <html>.
+   ============================================================ */
 
-.light {
-  --bg-main: #f8fafc;
+:root {
+  /* Brand */
+  --brand: #4f46e5;          /* indigo — primary actions */
+  --brand-2: #7c3aed;        /* violet — gradient start */
+  --brand-3: #2563eb;        /* blue   — gradient end   */
+  --accent: #22d3ee;         /* cyan   — highlights     */
+  --primary: var(--brand);   /* back-compat alias used across pages */
+
+  --brand-gradient: linear-gradient(135deg, #7c3aed 0%, #4f46e5 48%, #2563eb 100%);
+  --brand-gradient-soft: linear-gradient(135deg, rgba(124,58,237,0.12) 0%, rgba(37,99,235,0.12) 100%);
+
+  /* Semantic */
+  --success: #16a34a;
+  --danger: #e11d48;
+  --warning: #d97706;
+
+  /* LIGHT surfaces (default) */
+  --bg-main: #f4f6fb;
   --sidebar-bg: #ffffff;
   --card-bg: #ffffff;
-  --card-border: rgba(0, 0, 0, 0.05);
-  --text-main: #0f172a;
-  --text-muted: #64748b;
-  --sidebar-active: #f1f5f9;
+  --card-bg-alt: #f4f7fc;
+  --card-border: rgba(15, 23, 42, 0.07);
+  --text-main: #0b1220;
+  --text-soft: #475569;
+  --text-muted: #8a93a7;
+  --sidebar-active: #eef1fb;
+
+  --shadow-card: 0 6px 24px rgba(30, 41, 59, 0.07);
+  --shadow-card-hover: 0 16px 40px rgba(79, 70, 229, 0.14);
+  --shadow-brand: 0 18px 40px -12px rgba(79, 70, 229, 0.55);
+}
+
+html.dark {
+  /* DARK surfaces */
+  --bg-main: #0a0b12;
+  --sidebar-bg: #10121b;
+  --card-bg: #14161f;
+  --card-bg-alt: #1b1e2a;
+  --card-border: rgba(255, 255, 255, 0.07);
+  --text-main: #f8fafc;
+  --text-soft: #aeb6c9;
+  --text-muted: #7c8499;
+  --sidebar-active: #1b1f2e;
+
+  --brand: #6366f1;
+  --primary: var(--brand);
+  --accent: #38e0f5;
+  --brand-gradient: linear-gradient(135deg, #8b5cf6 0%, #6366f1 48%, #3b82f6 100%);
+  --brand-gradient-soft: linear-gradient(135deg, rgba(139,92,246,0.18) 0%, rgba(59,130,246,0.18) 100%);
+
+  --success: #34d399;
+  --danger: #fb7185;
+  --warning: #fbbf24;
+
+  --shadow-card: 0 8px 28px rgba(0, 0, 0, 0.45);
+  --shadow-card-hover: 0 18px 44px rgba(99, 102, 241, 0.28);
+  --shadow-brand: 0 20px 44px -12px rgba(99, 102, 241, 0.6);
 }
 
 @theme {
-  --color-primary: var(--primary);
+  --color-primary: var(--brand);
+  --color-brand: var(--brand);
+  --color-brand-2: var(--brand-2);
+  --color-brand-3: var(--brand-3);
+  --color-accent: var(--accent);
   --color-bg-main: var(--bg-main);
   --color-sidebar: var(--sidebar-bg);
   --color-sidebar-active: var(--sidebar-active);
   --color-card: var(--card-bg);
+  --color-card-alt: var(--card-bg-alt);
   --color-card-border: var(--card-border);
   --color-text-main: var(--text-main);
+  --color-text-soft: var(--text-soft);
   --color-text-muted: var(--text-muted);
   --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+
+  --radius-card: 1.25rem;
+  --radius-card-lg: 1.75rem;
+  --shadow-card: var(--shadow-card);
+  --shadow-card-hover: var(--shadow-card-hover);
 }
 
 * {
-  transition: background-color 0.3s ease, border-color 0.3s ease, color 0.1s ease;
+  transition: background-color 0.3s ease, border-color 0.3s ease, color 0.12s ease;
 }
 
 body {
@@ -45,12 +100,58 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-.card-gradient {
-  background: var(--card-bg);
-  border: 1px solid var(--card-border);
+/* ---- Brand helpers ---- */
+.brand-gradient { background: var(--brand-gradient); }
+.brand-gradient-soft { background: var(--brand-gradient-soft); }
+.text-gradient {
+  background: var(--brand-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 
-.card-glow:hover {
-  box-shadow: 0 0 20px rgba(14, 165, 233, 0.1);
-  border-color: rgba(14, 165, 233, 0.2);
+/* ---- Surfaces ---- */
+.surface-card {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  transition: box-shadow 0.3s ease, border-color 0.3s ease, background-color 0.3s ease, transform 0.3s ease;
 }
+.surface-card:hover {
+  box-shadow: var(--shadow-card-hover);
+  border-color: color-mix(in srgb, var(--brand) 22%, transparent);
+}
+
+.surface-card-lg {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-card-lg);
+  box-shadow: var(--shadow-card);
+  transition: box-shadow 0.3s ease, border-color 0.3s ease, background-color 0.3s ease;
+}
+.surface-card-lg:hover { box-shadow: var(--shadow-card-hover); }
+
+.card-gradient { background: var(--card-bg); border: 1px solid var(--card-border); }
+.card-glow:hover {
+  box-shadow: 0 0 22px rgba(79, 70, 229, 0.14);
+  border-color: color-mix(in srgb, var(--brand) 26%, transparent);
+}
+
+/* ---- Skeleton ---- */
+@keyframes skeleton-pulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+.skeleton-block {
+  background: color-mix(in srgb, var(--text-muted) 16%, transparent);
+  border-radius: 0.75rem;
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+/* ---- Motion ---- */
+@keyframes float-slow {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(0, -10px); }
+}
+.animate-float-slow { animation: float-slow 6s ease-in-out infinite; }

@@ -223,7 +223,7 @@ const WalletGrid = ({ manage = true }) => {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full py-5 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl text-xs font-bold uppercase tracking-widest transition-all shadow-xl shadow-blue-950/40 flex items-center justify-center gap-2 active:scale-95"
+                className="w-full py-5 bg-brand hover:bg-brand text-white rounded-2xl text-xs font-bold uppercase tracking-widest transition-all shadow-xl shadow-blue-950/40 flex items-center justify-center gap-2 active:scale-95"
               >
                 <Plus size={16} />{" "}
                 {isSubmitting ? "Mendaftarkan..." : "Konfirmasi Dompet"}

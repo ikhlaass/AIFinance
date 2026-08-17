@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import {
   LayoutDashboard,
   Bot,
@@ -13,6 +13,8 @@ import {
   Sun,
   Moon,
   X,
+  TrendingUp,
+  TrendingDown,
 } from "lucide-react";
 import { clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
@@ -21,6 +23,15 @@ import { NavLink } from "react-router-dom";
 function cn(...inputs) {
   return twMerge(clsx(inputs));
 }
+
+const formatRp = (num) =>
+  new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "IDR",
+    minimumFractionDigits: 0,
+  })
+    .format(Math.round(Number(num) || 0))
+    .replace("IDR", "Rp");
 
 const menuItems = [
   { icon: LayoutDashboard, label: "Dashboard", path: "/" },
@@ -33,6 +44,31 @@ const menuItems = [
 
 const Sidebar = ({ theme, toggleTheme, isOpen, onClose }) => {
   const isLight = theme === "light";
+  const [netWorth, setNetWorth] = useState(null);
+
+  useEffect(() => {
+    let isMounted = true;
+    fetch("/api/dashboard/summary")
+      .then((res) => res.json())
+      .then((data) => {
+        if (isMounted && data && !data.error) setNetWorth(data.net_worth);
+      })
+      .catch(() => {});
+
+    const handlePortfolioChanged = () => {
+      fetch("/api/dashboard/summary")
+        .then((res) => res.json())
+        .then((data) => {
+          if (isMounted && data && !data.error) setNetWorth(data.net_worth);
+        })
+        .catch(() => {});
+    };
+    document.addEventListener("portfolio-changed", handlePortfolioChanged);
+    return () => {
+      isMounted = false;
+      document.removeEventListener("portfolio-changed", handlePortfolioChanged);
+    };
+  }, []);
 
   return (
     <aside
@@ -44,7 +80,7 @@ const Sidebar = ({ theme, toggleTheme, isOpen, onClose }) => {
       {/* Logo Section */}
       <div className="p-7 pb-6 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="relative shrink-0 w-12 h-12 rounded-[1.1rem] bg-gradient-to-br from-blue-500 via-sky-500 to-cyan-400 p-[1px] shadow-[0_10px_30px_rgba(14,165,233,0.35)]">
+          <div className="relative shrink-0 w-12 h-12 rounded-[1.1rem] brand-gradient p-[1px] shadow-[0_10px_30px_rgba(79,70,229,0.4)]">
             <div
               className={cn(
                 "relative w-full h-full rounded-[1.05rem] flex items-center justify-center overflow-hidden transition-colors duration-300 border",
@@ -56,7 +92,7 @@ const Sidebar = ({ theme, toggleTheme, isOpen, onClose }) => {
               <div
                 className={cn(
                   "absolute -right-1 -top-1 w-5 h-5 rounded-full blur-sm",
-                  isLight ? "bg-sky-400/10" : "bg-cyan-300/20",
+                  isLight ? "bg-brand/10" : "bg-accent/20",
                 )}
               ></div>
               <span
@@ -90,7 +126,7 @@ const Sidebar = ({ theme, toggleTheme, isOpen, onClose }) => {
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 px-4 py-2 space-y-1 overflow-y-auto custom-scrollbar">
+      <nav className="px-4 py-2 space-y-1 overflow-y-auto custom-scrollbar">
         {menuItems.map((item, index) => (
           <NavLink
             key={index}
@@ -101,8 +137,8 @@ const Sidebar = ({ theme, toggleTheme, isOpen, onClose }) => {
                 "w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 group text-sm font-bold",
                 isActive && !item.disabled
                   ? isLight
-                    ? "bg-blue-50 text-blue-600 border border-blue-200 shadow-sm outline-none"
-                    : "bg-blue-600/10 text-blue-400 border border-blue-500/20 shadow-lg shadow-blue-500/5 outline-none"
+                    ? "brand-gradient-soft text-brand border border-brand/20 shadow-sm outline-none"
+                    : "brand-gradient-soft text-brand border border-brand/25 shadow-lg outline-none"
                   : isLight
                     ? "hover:bg-slate-100 hover:text-slate-800 text-slate-500"
                     : "hover:bg-sidebar-active/50 hover:text-gray-200 text-gray-400",
@@ -115,19 +151,59 @@ const Sidebar = ({ theme, toggleTheme, isOpen, onClose }) => {
               className={cn(
                 "transition-colors",
                 isLight
-                  ? "text-slate-400 group-hover:text-blue-600"
-                  : "text-gray-500 group-hover:text-blue-400",
+                  ? "text-slate-400 group-hover:text-brand"
+                  : "text-gray-500 group-hover:text-brand",
               )}
             />
             <span className="flex-1 text-left">{item.label}</span>
             {item.badge && (
-              <span className="bg-blue-500/10 text-blue-400 text-[10px] px-1.5 py-0.5 rounded-md border border-blue-500/20">
+              <span className="bg-brand/10 text-brand text-[10px] px-1.5 py-0.5 rounded-md border border-brand/20">
                 {item.badge}
               </span>
             )}
           </NavLink>
         ))}
       </nav>
+
+      {/* Net Worth Snapshot */}
+      <div className="flex-1 min-h-[40px] px-4 flex flex-col justify-center relative overflow-hidden">
+        <div
+          className={cn(
+            "absolute w-40 h-40 rounded-full blur-3xl -z-10",
+            isLight ? "bg-brand/10" : "bg-brand/15",
+          )}
+          style={{ left: "50%", top: "50%", transform: "translate(-50%, -50%)" }}
+        />
+        <NavLink
+          to="/"
+          onClick={onClose}
+          className={cn(
+            "rounded-2xl border p-4 transition-all group",
+            isLight
+              ? "bg-slate-50 border-slate-200 hover:border-brand/40"
+              : "bg-sidebar-active/30 border-card-border hover:border-brand/40",
+          )}
+        >
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[10px] font-black uppercase tracking-[0.2em] text-text-muted">
+              Kekayaan Bersih
+            </span>
+            <div
+              className={cn(
+                "w-6 h-6 rounded-lg flex items-center justify-center",
+                netWorth >= 0
+                  ? "bg-emerald-500/10 text-emerald-500"
+                  : "bg-rose-500/10 text-rose-500",
+              )}
+            >
+              {netWorth >= 0 ? <TrendingUp size={13} /> : <TrendingDown size={13} />}
+            </div>
+          </div>
+          <p className="text-lg font-black text-text-main tracking-tight truncate">
+            {netWorth === null ? "…" : formatRp(netWorth)}
+          </p>
+        </NavLink>
+      </div>
 
       {/* Theme Toggle & User */}
       <div className="p-4 mt-auto space-y-4">
@@ -136,13 +212,13 @@ const Sidebar = ({ theme, toggleTheme, isOpen, onClose }) => {
           className={cn(
             "w-full flex items-center justify-between px-4 py-3 rounded-2xl border transition-all group",
             isLight
-              ? "bg-slate-50 border-slate-200 hover:border-blue-300"
-              : "bg-sidebar-active/30 border-card-border hover:border-blue-500/30",
+              ? "bg-slate-50 border-slate-200 hover:border-brand/40"
+              : "bg-sidebar-active/30 border-card-border hover:border-brand/40",
           )}
         >
           <div className="flex items-center gap-3">
             {theme === "dark" ? (
-              <Moon size={18} className="text-blue-400" />
+              <Moon size={18} className="text-brand" />
             ) : (
               <Sun size={18} className="text-amber-400" />
             )}
@@ -158,7 +234,7 @@ const Sidebar = ({ theme, toggleTheme, isOpen, onClose }) => {
           <div
             className={cn(
               "w-8 h-4 rounded-full relative transition-all",
-              theme === "dark" ? "bg-blue-600" : "bg-gray-300",
+              theme === "dark" ? "bg-brand" : "bg-gray-300",
             )}
           >
             <div
@@ -174,16 +250,14 @@ const Sidebar = ({ theme, toggleTheme, isOpen, onClose }) => {
           className={cn(
             "flex items-center gap-3 p-4 rounded-2xl border transition-colors group cursor-pointer shadow-sm",
             isLight
-              ? "bg-slate-50 border-slate-200 hover:border-blue-300"
-              : "bg-sidebar-active/30 border-card-border hover:border-primary/30",
+              ? "bg-slate-50 border-slate-200 hover:border-brand/40"
+              : "bg-sidebar-active/30 border-card-border hover:border-brand/40",
           )}
         >
           <div
             className={cn(
-              "w-9 h-9 rounded-xl flex items-center justify-center text-sm font-black",
-              isLight
-                ? "bg-blue-100 text-blue-700"
-                : "bg-emerald-500/20 text-emerald-500",
+              "w-9 h-9 rounded-xl flex items-center justify-center text-sm font-black text-white brand-gradient",
+              isLight ? "" : "",
             )}
           >
             I

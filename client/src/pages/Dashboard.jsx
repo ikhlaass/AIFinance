@@ -4,11 +4,22 @@ import TrendChart from "../components/TrendChart";
 import CategoryChart from "../components/CategoryChart";
 import TransactionItem from "../components/TransactionItem";
 import WalletGrid from "../components/WalletGrid";
-import AIInsightWidget from "../components/AIInsightWidget";
-import { TrendingUp, TrendingDown, PiggyBank, Wallet } from "lucide-react";
+import { SkeletonStatRow, SkeletonRows } from "../components/Skeleton";
+import {
+  TrendingUp,
+  TrendingDown,
+  PiggyBank,
+  Wallet,
+  ArrowUpRight,
+  Receipt,
+  Briefcase,
+  HandCoins,
+  PieChart,
+} from "lucide-react";
 
 const DASHBOARD_CACHE_TTL_MS = 60 * 1000;
 const DASHBOARD_TX_LIMIT = 8;
+const DASHBOARD_TX_RECENT_DAYS = 30;
 const dashboardCache = {
   summary: null,
   transactions: null,
@@ -42,16 +53,23 @@ const Dashboard = () => {
       .replace("IDR", "Rp");
   };
 
-  const totalTrackedAssets =
-    Number(summary.market_assets_val || 0) +
-    Number(summary.static_assets_val || 0);
   const marketShare =
-    totalTrackedAssets > 0
-      ? (Number(summary.market_assets_val || 0) / totalTrackedAssets) * 100
+    Number(summary.market_assets_val || 0) +
+      Number(summary.static_assets_val || 0) >
+    0
+      ? (Number(summary.market_assets_val || 0) /
+          (Number(summary.market_assets_val || 0) +
+            Number(summary.static_assets_val || 0))) *
+        100
       : 0;
   const staticShare =
-    totalTrackedAssets > 0
-      ? (Number(summary.static_assets_val || 0) / totalTrackedAssets) * 100
+    Number(summary.market_assets_val || 0) +
+      Number(summary.static_assets_val || 0) >
+    0
+      ? (Number(summary.static_assets_val || 0) /
+          (Number(summary.market_assets_val || 0) +
+            Number(summary.static_assets_val || 0))) *
+        100
       : 0;
 
   useEffect(() => {
@@ -138,10 +156,17 @@ const Dashboard = () => {
     };
   }, []);
 
-  const visibleTransactions = useMemo(
-    () => transactions.slice(0, DASHBOARD_TX_LIMIT),
-    [transactions],
-  );
+  const visibleTransactions = useMemo(() => {
+    const cutoff = Date.now() - DASHBOARD_TX_RECENT_DAYS * 24 * 60 * 60 * 1000;
+    return transactions
+      .filter((t) => {
+        const txDate = new Date(
+          t.date || t.transaction_date || t.created_at || t.createdAt,
+        );
+        return !Number.isNaN(txDate.getTime()) && txDate.getTime() >= cutoff;
+      })
+      .slice(0, DASHBOARD_TX_LIMIT);
+  }, [transactions]);
 
   const cashflowCards = [
     {
@@ -150,6 +175,7 @@ const Dashboard = () => {
       value: formatRp(summary.income),
       Icon: TrendingUp,
       tone: "bg-emerald-500/10 text-emerald-500",
+      valueTone: "text-emerald-500",
     },
     {
       key: "expense",
@@ -157,13 +183,15 @@ const Dashboard = () => {
       value: formatRp(summary.expense),
       Icon: TrendingDown,
       tone: "bg-rose-500/10 text-rose-500",
+      valueTone: "text-rose-500",
     },
     {
       key: "investment",
       title: "Investasi",
       value: formatRp(summary.total_assets_val || 0),
       Icon: PiggyBank,
-      tone: "bg-blue-500/10 text-blue-500",
+      tone: "brand-gradient-soft text-brand",
+      valueTone: "text-brand",
     },
     {
       key: "net-cash-flow",
@@ -174,41 +202,126 @@ const Dashboard = () => {
         summary.net_cash_flow >= 0
           ? "bg-emerald-500/10 text-emerald-500"
           : "bg-rose-500/10 text-rose-500",
+      valueTone:
+        summary.net_cash_flow >= 0 ? "text-emerald-500" : "text-rose-500",
       footer: summary.net_cash_flow >= 0 ? "Surplus" : "Defisit",
       footerTone:
         summary.net_cash_flow >= 0 ? "text-emerald-500" : "text-rose-500",
     },
   ];
 
-  return (
-    <div className="mx-auto max-w-[1600px] space-y-10 pb-20 animate-in fade-in duration-700">
-      <AIInsightWidget />
+  const quickActions = [
+    { key: "tx", label: "Transaksi", to: "/transactions", Icon: Receipt },
+    { key: "assets", label: "Aset", to: "/assets", Icon: Briefcase },
+    { key: "debts", label: "Hutang", to: "/debts", Icon: HandCoins },
+    { key: "reports", label: "Laporan", to: "/reports", Icon: PieChart },
+  ];
 
-      <section className="space-y-5">
-        <h2 className="text-sm font-bold text-text-main uppercase tracking-widest flex items-center gap-4">
-          Ringkasan Cash Flow -{" "}
+  return (
+    <div className="mx-auto max-w-[1600px] space-y-8 pb-20 animate-in fade-in duration-700">
+      {/* Hero balance card */}
+      <section className="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-5">
+        <div className="relative overflow-hidden rounded-[1.75rem] brand-gradient p-7 md:p-9 text-white shadow-[0_24px_60px_-20px_rgba(79,70,229,0.7)]">
+          <div className="absolute -top-16 -right-10 w-64 h-64 rounded-full bg-white/15 blur-3xl animate-float-slow" />
+          <div className="absolute -bottom-24 -left-16 w-72 h-72 rounded-full bg-cyan-300/20 blur-3xl" />
+          <div className="relative z-10">
+            <div className="flex items-center justify-between">
+              <p className="text-[11px] font-black uppercase tracking-[0.28em] text-white/80">
+                Total Kekayaan Bersih
+              </p>
+              <span className="flex items-center gap-1.5 rounded-full bg-white/15 backdrop-blur px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse" />
+                Live
+              </span>
+            </div>
+            {isLoading ? (
+              <div className="mt-4 h-12 w-64 max-w-full rounded-xl bg-white/20 animate-pulse" />
+            ) : (
+              <h2 className="mt-4 text-4xl md:text-6xl font-black tracking-tighter tabular-nums">
+                {formatRp(summary.net_worth)}
+              </h2>
+            )}
+            <p className="mt-2 text-xs font-medium text-white/70">
+              Cash + Nilai Aset Produktif
+            </p>
+
+            <div className="mt-7 h-px w-full bg-white/20" />
+            <div className="mt-5 grid grid-cols-2 gap-4">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/60">
+                  Saldo Dompet
+                </p>
+                <p className="mt-1 text-lg md:text-xl font-black tabular-nums">
+                  {formatRp(summary.cash_balance)}
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/60">
+                  Total Aset
+                </p>
+                <p className="mt-1 text-lg md:text-xl font-black tabular-nums">
+                  {formatRp(summary.total_assets_val || 0)}
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Quick actions */}
+        <div className="surface-card-lg p-6 flex flex-col">
+          <p className="text-[11px] font-black uppercase tracking-[0.2em] text-text-muted">
+            Akses Cepat
+          </p>
+          <div className="mt-4 grid grid-cols-2 gap-3 flex-1">
+            {quickActions.map((a) => (
+              <Link
+                key={a.key}
+                to={a.to}
+                className="group flex flex-col items-center justify-center gap-2.5 rounded-2xl bg-card-alt border border-card-border py-5 hover:border-brand/40 hover:-translate-y-0.5 transition-all"
+              >
+                <span className="flex h-11 w-11 items-center justify-center rounded-xl brand-gradient-soft text-brand group-hover:scale-110 transition-transform">
+                  <a.Icon size={19} />
+                </span>
+                <span className="text-xs font-bold text-text-soft">
+                  {a.label}
+                </span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Cash flow stat cards */}
+      <section className="space-y-4">
+        <h2 className="text-sm font-black text-text-main uppercase tracking-widest flex items-center gap-3">
+          <span className="w-1.5 h-4 rounded-full brand-gradient" />
+          Ringkasan Cash Flow —{" "}
           {new Date().toLocaleDateString("id-ID", {
             month: "long",
             year: "numeric",
           })}
         </h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-5">
-          {cashflowCards.map((card) => (
-            <article
-              key={card.key}
-              className="rounded-2xl border border-card-border bg-card/95 px-4 py-4 md:px-5 md:py-4 shadow-[0_8px_22px_rgba(15,23,42,0.08)] hover:shadow-[0_12px_28px_rgba(15,23,42,0.10)] transition-all"
-            >
-              <div className="flex flex-col items-center text-center gap-2.5">
+        {isLoading ? (
+          <SkeletonStatRow count={4} />
+        ) : (
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-5">
+            {cashflowCards.map((card) => (
+              <article
+                key={card.key}
+                className="surface-card px-5 py-5 flex items-center gap-4"
+              >
                 <div
-                  className={`h-10 w-10 shrink-0 rounded-xl flex items-center justify-center ${card.tone}`}
+                  className={`h-12 w-12 shrink-0 rounded-2xl flex items-center justify-center ${card.tone}`}
                 >
-                  <card.Icon size={17} />
+                  <card.Icon size={20} />
                 </div>
-                <div className="min-w-0 w-full">
+                <div className="min-w-0">
                   <p className="text-[10px] font-black uppercase tracking-[0.14em] text-text-muted">
                     {card.title}
                   </p>
-                  <p className="mt-1 text-[1.04rem] md:text-[1.14rem] font-black leading-none tracking-tight text-text-main whitespace-nowrap tabular-nums overflow-hidden text-ellipsis">
+                  <p
+                    className={`mt-1 text-[1.05rem] md:text-[1.18rem] font-black leading-none tracking-tight tabular-nums truncate ${card.valueTone || "text-text-main"}`}
+                  >
                     {card.value}
                   </p>
                   {card.footer ? (
@@ -219,67 +332,61 @@ const Dashboard = () => {
                     </p>
                   ) : null}
                 </div>
-              </div>
-            </article>
-          ))}
-        </div>
+              </article>
+            ))}
+          </div>
+        )}
       </section>
 
-      <section className="space-y-6">
-        <h2 className="text-sm font-bold text-text-main mb-4 uppercase tracking-widest">
+      {/* Wallets */}
+      <section className="space-y-4">
+        <h2 className="text-sm font-black text-text-main uppercase tracking-widest flex items-center gap-3">
+          <span className="w-1.5 h-4 rounded-full brand-gradient" />
           Saldo Dompet
         </h2>
-        <div className="bg-card card-gradient rounded-[1.75rem] md:rounded-[2rem] p-6 md:p-8 border border-card-border shadow-[0_10px_28px_rgba(15,23,42,0.08)] hover:shadow-[0_14px_36px_rgba(15,23,42,0.10)] relative overflow-hidden group transition-all">
-          <div className="absolute top-0 right-0 w-64 h-64 bg-primary/5 rounded-full blur-3xl -mr-20 -mt-20 group-hover:bg-primary/10 transition-all duration-1000" />
-
-          <div className="relative z-10 space-y-2">
-            <p className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">
-              Total Saldo Dompet
-            </p>
-            <h2 className="text-3xl md:text-5xl font-black text-text-main tracking-tighter transition-all">
-              {formatRp(summary.cash_balance)}
-            </h2>
-          </div>
-        </div>
-
         <WalletGrid manage={false} />
       </section>
 
-      <section className="space-y-6">
-        <h2 className="text-sm font-bold text-text-main mb-4 uppercase tracking-widest">
-          Kekayaan Bersih
+      {/* Asset breakdown */}
+      <section className="space-y-4">
+        <h2 className="text-sm font-black text-text-main uppercase tracking-widest flex items-center gap-3">
+          <span className="w-1.5 h-4 rounded-full brand-gradient" />
+          Komposisi Aset
         </h2>
-        <div className="bg-card card-gradient rounded-[1.75rem] md:rounded-[2rem] p-8 md:p-10 border border-card-border shadow-[0_10px_28px_rgba(15,23,42,0.08)] hover:shadow-[0_14px_36px_rgba(15,23,42,0.10)] text-center group relative overflow-hidden transition-all">
-          <div className="absolute inset-0 bg-emerald-500/5 opacity-0 group-hover:opacity-100 transition-opacity" />
-          <h2 className="text-4xl md:text-7xl font-black text-emerald-500 tracking-tighter group-hover:scale-105 transition-transform duration-500 relative z-10 transition-all">
-            {formatRp(summary.net_worth)}
-          </h2>
-          <p className="text-[10px] text-text-muted mt-4 font-bold uppercase tracking-[0.2em] relative z-10">
-            Cash + Nilai Aset Produktif
-          </p>
-        </div>
-
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="bg-card border border-card-border rounded-[1.5rem] p-6 shadow-[0_10px_28px_rgba(15,23,42,0.08)]">
-            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-primary mb-2">
+          <div className="surface-card p-6 relative overflow-hidden">
+            <div className="absolute top-0 right-0 w-32 h-32 brand-gradient-soft rounded-full blur-2xl -mr-10 -mt-10" />
+            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-brand mb-2 relative z-10">
               Aset Pasar
             </p>
-            <h3 className="text-2xl font-black text-text-main mb-1">
+            <h3 className="text-2xl font-black text-text-main mb-2 tabular-nums relative z-10">
               {formatRp(summary.market_assets_val || 0)}
             </h3>
-            <p className="text-xs text-text-muted">
+            <div className="h-1.5 w-full rounded-full bg-card-alt overflow-hidden relative z-10">
+              <div
+                className="h-full rounded-full brand-gradient"
+                style={{ width: `${Math.min(100, marketShare)}%` }}
+              />
+            </div>
+            <p className="text-xs text-text-muted mt-2 relative z-10">
               {summary.market_assets_count || 0} aset dinamis •{" "}
               {marketShare.toFixed(1)}% dari aset terpantau
             </p>
           </div>
-          <div className="bg-card border border-card-border rounded-[1.5rem] p-6 shadow-[0_10px_28px_rgba(15,23,42,0.08)]">
+          <div className="surface-card p-6">
             <p className="text-[10px] font-black uppercase tracking-[0.2em] text-text-muted mb-2">
               Aset Kontrak / Statis
             </p>
-            <h3 className="text-2xl font-black text-text-main mb-1">
+            <h3 className="text-2xl font-black text-text-main mb-2 tabular-nums">
               {formatRp(summary.static_assets_val || 0)}
             </h3>
-            <p className="text-xs text-text-muted">
+            <div className="h-1.5 w-full rounded-full bg-card-alt overflow-hidden">
+              <div
+                className="h-full rounded-full bg-text-soft/50"
+                style={{ width: `${Math.min(100, staticShare)}%` }}
+              />
+            </div>
+            <p className="text-xs text-text-muted mt-2">
               {summary.static_assets_count || 0} aset stabil •{" "}
               {staticShare.toFixed(1)}% dari aset terpantau
             </p>
@@ -287,16 +394,18 @@ const Dashboard = () => {
         </div>
       </section>
 
-      <section className="bg-card card-gradient rounded-[1.75rem] md:rounded-[2rem] p-6 md:p-8 border border-card-border shadow-[0_10px_28px_rgba(15,23,42,0.08)] hover:shadow-[0_14px_36px_rgba(15,23,42,0.10)] transition-all">
-        <h3 className="text-sm font-bold text-text-main mb-6 uppercase tracking-widest">
+      <section className="surface-card-lg p-6 md:p-8">
+        <h3 className="text-sm font-black text-text-main mb-6 uppercase tracking-widest flex items-center gap-3">
+          <span className="w-1.5 h-4 rounded-full brand-gradient" />
           Tren Pengeluaran (30 Hari Terakhir)
         </h3>
         <TrendChart />
       </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <section className="bg-card card-gradient rounded-[1.75rem] md:rounded-[2rem] p-6 md:p-8 border border-card-border shadow-[0_10px_28px_rgba(15,23,42,0.08)] hover:shadow-[0_14px_36px_rgba(15,23,42,0.10)] transition-all hover:border-rose-500/20">
-          <h3 className="text-sm font-bold text-text-main mb-8 uppercase tracking-widest">
+        <section className="surface-card-lg p-6 md:p-8">
+          <h3 className="text-sm font-black text-text-main mb-8 uppercase tracking-widest flex items-center gap-3">
+            <span className="w-1.5 h-4 rounded-full bg-danger" />
             Pengeluaran per Kategori
           </h3>
           <CategoryChart type="expense" label="Pengeluaran" />
@@ -304,14 +413,15 @@ const Dashboard = () => {
             <span className="text-text-muted font-bold uppercase tracking-widest">
               Pengeluaran
             </span>
-            <span className="text-text-main font-black text-lg">
+            <span className="text-danger font-black text-lg tabular-nums">
               {formatRp(summary.expense)}
             </span>
           </div>
         </section>
 
-        <section className="bg-card card-gradient rounded-[1.75rem] md:rounded-[2rem] p-6 md:p-8 border border-card-border shadow-[0_10px_28px_rgba(15,23,42,0.08)] hover:shadow-[0_14px_36px_rgba(15,23,42,0.10)] transition-all hover:border-emerald-500/20">
-          <h3 className="text-sm font-bold text-text-main mb-8 uppercase tracking-widest">
+        <section className="surface-card-lg p-6 md:p-8">
+          <h3 className="text-sm font-black text-text-main mb-8 uppercase tracking-widest flex items-center gap-3">
+            <span className="w-1.5 h-4 rounded-full bg-success" />
             Pemasukan per Kategori
           </h3>
           <CategoryChart type="income" label="Pemasukan" />
@@ -319,27 +429,31 @@ const Dashboard = () => {
             <span className="text-text-muted font-bold uppercase tracking-widest">
               Pemasukan
             </span>
-            <span className="text-text-main font-black text-lg">
+            <span className="text-success font-black text-lg tabular-nums">
               {formatRp(summary.income)}
             </span>
           </div>
         </section>
       </div>
 
-      <section className="bg-card card-gradient rounded-[1.75rem] md:rounded-[2rem] p-6 md:p-8 border border-card-border shadow-[0_10px_28px_rgba(15,23,42,0.08)] hover:shadow-[0_14px_36px_rgba(15,23,42,0.10)] transition-all">
-        <div className="flex justify-between items-center mb-8">
-          <h3 className="text-sm font-bold text-text-main uppercase tracking-widest">
+      <section className="surface-card-lg p-6 md:p-8">
+        <div className="flex justify-between items-center mb-6">
+          <h3 className="text-sm font-black text-text-main uppercase tracking-widest flex items-center gap-3">
+            <span className="w-1.5 h-4 rounded-full brand-gradient" />
             Transaksi Terbaru
           </h3>
           <Link
             to="/transactions"
-            className="text-[10px] font-bold text-primary uppercase tracking-widest hover:text-primary/80 transition-colors"
+            className="flex items-center gap-1 rounded-full brand-gradient-soft px-4 py-2 text-[10px] font-bold uppercase tracking-widest text-brand hover:brightness-105 transition-all"
           >
             Lihat semua
+            <ArrowUpRight size={13} />
           </Link>
         </div>
         <div className="space-y-3 md:space-y-4">
-          {transactions.length > 0 ? (
+          {isLoading ? (
+            <SkeletonRows count={4} />
+          ) : transactions.length > 0 ? (
             visibleTransactions.map((t, idx) => (
               <TransactionItem
                 key={t.id || idx}
@@ -355,11 +469,6 @@ const Dashboard = () => {
             </p>
           )}
         </div>
-        {transactions.length > DASHBOARD_TX_LIMIT && (
-          <p className="pt-4 text-center text-[11px] font-semibold text-text-muted">
-            Menampilkan {DASHBOARD_TX_LIMIT} transaksi terbaru.
-          </p>
-        )}
       </section>
     </div>
   );

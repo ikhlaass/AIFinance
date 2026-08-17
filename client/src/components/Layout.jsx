@@ -1,19 +1,20 @@
 import React, { useState } from "react";
 import Sidebar from "./Sidebar";
 import TransactionModal from "./TransactionModal";
-import { Plus, Menu, Download } from "lucide-react";
+import ChatbotWidget from "./ChatbotWidget";
+import { Plus, Download, Sun, Moon, Menu } from "lucide-react";
 import { useLocation } from "react-router-dom";
 
 const BrandMark = ({ compact = false }) => (
   <div
     className={
       compact
-        ? "relative shrink-0 w-10 h-10 rounded-[0.95rem] bg-gradient-to-br from-blue-500 via-sky-500 to-cyan-400 p-[1px] shadow-[0_8px_22px_rgba(14,165,233,0.28)]"
-        : "relative shrink-0 w-12 h-12 rounded-[1.1rem] bg-gradient-to-br from-blue-500 via-sky-500 to-cyan-400 p-[1px] shadow-[0_10px_30px_rgba(14,165,233,0.35)]"
+        ? "relative shrink-0 w-10 h-10 rounded-[0.95rem] brand-gradient p-[1.5px] shadow-[0_8px_22px_rgba(79,70,229,0.35)]"
+        : "relative shrink-0 w-12 h-12 rounded-[1.1rem] brand-gradient p-[1.5px] shadow-[0_10px_30px_rgba(79,70,229,0.4)]"
     }
   >
-    <div className="relative w-full h-full rounded-[inherit] bg-[#08111f] flex items-center justify-center overflow-hidden">
-      <div className="absolute -right-1 -top-1 w-5 h-5 rounded-full bg-white/10 blur-sm"></div>
+    <div className="relative w-full h-full rounded-[inherit] brand-gradient flex items-center justify-center overflow-hidden">
+      <div className="absolute -right-1 -top-1 w-5 h-5 rounded-full bg-white/25 blur-sm"></div>
       <span
         className={
           compact
@@ -32,6 +33,7 @@ const Layout = ({ children, theme, toggleTheme }) => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [transactionToEdit, setTransactionToEdit] = useState(null);
   const location = useLocation();
+  const isDark = theme === "dark";
 
   React.useEffect(() => {
     const handleEditEvent = (e) => {
@@ -65,7 +67,7 @@ const Layout = ({ children, theme, toggleTheme }) => {
   }
 
   return (
-    <div className="flex min-h-screen bg-bg-main text-text-main font-sans selection:bg-blue-500/30 transition-colors duration-300">
+    <div className="flex min-h-screen bg-bg-main text-text-main font-sans selection:bg-brand/25 transition-colors duration-300">
       <Sidebar
         theme={theme}
         toggleTheme={toggleTheme}
@@ -73,7 +75,7 @@ const Layout = ({ children, theme, toggleTheme }) => {
         onClose={() => setIsSidebarOpen(false)}
       />
 
-      {/* Mobile Header Overlay */}
+      {/* Mobile sidebar overlay */}
       {isSidebarOpen && (
         <div
           className="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 lg:hidden"
@@ -84,35 +86,48 @@ const Layout = ({ children, theme, toggleTheme }) => {
       <main className="flex-1 lg:ml-64 w-full p-4 md:p-8 lg:p-12 transition-all">
         <div className="mx-auto w-full max-w-[1400px]">
           {/* Header */}
-          <header className="flex justify-between items-center mb-8 md:mb-16 gap-4 md:gap-10">
-            <div className="flex items-center gap-4 lg:hidden">
+          <header className="flex justify-between items-center mb-8 md:mb-12 gap-4 md:gap-10">
+            <div className="flex items-center gap-3">
+              {/* Mobile: hamburger + brand */}
               <button
                 onClick={() => setIsSidebarOpen(true)}
-                className="p-3 bg-card border border-card-border rounded-2xl text-text-muted hover:text-text-main transition-all"
+                aria-label="Buka menu"
+                className="lg:hidden w-11 h-11 flex items-center justify-center rounded-2xl bg-card border border-card-border text-text-soft hover:text-brand transition-all shadow-sm"
               >
                 <Menu size={20} />
               </button>
-              <BrandMark compact />
+              <div className="lg:hidden">
+                <BrandMark compact />
+              </div>
+
+              <div className="hidden lg:block">
+                <h1 className="text-2xl xl:text-3xl font-black text-text-main tracking-tight leading-none">
+                  {title}
+                </h1>
+                <p className="text-sm text-text-muted font-medium tracking-wide mt-1">
+                  {subtitle}
+                </p>
+              </div>
             </div>
 
-            <div className="flex-1 hidden md:block max-w-xl">
-              <h1 className="text-3xl font-black text-text-main tracking-tight mb-1">
-                {title}
-              </h1>
-              <p className="text-sm text-text-muted font-medium tracking-wide">
-                {subtitle}
-              </p>
-            </div>
+            <div className="flex items-center gap-2.5 md:gap-3">
+              {/* Theme toggle — mobile only (desktop uses the sidebar toggle) */}
+              <button
+                onClick={toggleTheme}
+                aria-label="Ganti tema"
+                className="lg:hidden w-11 h-11 flex items-center justify-center rounded-2xl bg-card border border-card-border text-text-soft hover:text-brand hover:border-brand/40 transition-all shadow-sm"
+              >
+                {isDark ? <Sun size={18} /> : <Moon size={18} />}
+              </button>
 
-            <div className="flex items-center gap-3 md:gap-4">
               {location.pathname === "/transactions" && (
                 <button
                   onClick={() =>
                     document.dispatchEvent(new CustomEvent("export-csv"))
                   }
-                  className="flex items-center gap-2 px-3 md:px-4 py-2.5 md:py-3.5 bg-card border border-card-border rounded-xl md:rounded-2xl text-xs md:text-sm font-bold text-text-main hover:bg-body transition-all shadow-sm"
+                  className="flex items-center gap-2 px-3 md:px-4 h-11 bg-card border border-card-border rounded-2xl text-xs md:text-sm font-bold text-text-main hover:border-brand/40 transition-all shadow-sm"
                 >
-                  <Download size={18} className="text-blue-500" />
+                  <Download size={18} className="text-brand" />
                   <span className="hidden sm:inline">Export CSV</span>
                 </button>
               )}
@@ -134,7 +149,7 @@ const Layout = ({ children, theme, toggleTheme }) => {
                       setIsModalOpen(true);
                     }
                   }}
-                  className="bg-blue-600 hover:bg-blue-500 text-white px-4 md:px-8 py-2.5 md:py-3.5 rounded-xl md:rounded-2xl text-xs md:text-sm font-black flex items-center gap-2 md:gap-3 transition-all shadow-xl shadow-blue-600/20 active:scale-95 shadow-sm"
+                  className="brand-gradient text-white px-4 md:px-6 h-11 rounded-2xl text-xs md:text-sm font-black flex items-center gap-2 transition-all shadow-[0_10px_28px_-8px_rgba(79,70,229,0.65)] hover:brightness-110 active:scale-95"
                 >
                   <Plus size={18} />
                   <span className="hidden sm:inline">
@@ -163,6 +178,9 @@ const Layout = ({ children, theme, toggleTheme }) => {
         onFinish={() => window.location.reload()}
         transactionToEdit={transactionToEdit}
       />
+
+      {/* Chatbot UI Widget */}
+      <ChatbotWidget />
     </div>
   );
 };

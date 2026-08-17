@@ -6,8 +6,6 @@ import {
   TrendingDown,
   PiggyBank,
   Wallet,
-  Landmark,
-  Scale,
   BarChart3,
   PieChart,
   Store,
@@ -82,8 +80,7 @@ const emptyReport = {
   },
 };
 
-const panelClass =
-  "rounded-[1.35rem] border border-card-border bg-card p-4 md:p-5 shadow-[0_10px_28px_rgba(15,23,42,0.08)]";
+const panelClass = "surface-card p-4 md:p-5";
 
 const SummaryCard = ({ title, value, tone, icon: Icon, footer }) => (
   <div
@@ -182,7 +179,7 @@ const Reports = () => {
         {
           label: "Investasi",
           data: report.monthlyTrend.map((item) => Number(item.investment) || 0),
-          backgroundColor: "rgba(59,130,246,0.75)",
+          backgroundColor: "rgba(79,70,229,0.8)",
           borderRadius: 8,
         },
       ],
@@ -295,41 +292,53 @@ const Reports = () => {
 
   return (
     <div className="mx-auto w-full max-w-[1600px] space-y-6 pb-20 animate-in fade-in duration-700">
-      <section className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_auto] gap-3 items-stretch">
-        <div className="rounded-2xl border border-card-border bg-card/95 px-4 py-4 md:px-5 md:py-4 shadow-[0_8px_22px_rgba(15,23,42,0.08)] flex items-center">
-          <div>
-            <p className="text-[10px] uppercase tracking-[0.18em] text-text-muted font-black">
-              Ringkasan Periode
+      <section className="grid grid-cols-1 lg:grid-cols-[1.3fr_1fr] gap-4 md:gap-5">
+        <div className="relative overflow-hidden rounded-[1.75rem] brand-gradient p-7 md:p-9 text-white shadow-[0_24px_60px_-20px_rgba(79,70,229,0.7)]">
+          <div className="absolute -top-16 -right-10 w-64 h-64 rounded-full bg-white/15 blur-3xl animate-float-slow" />
+          <div className="relative z-10">
+            <p className="text-[11px] font-black uppercase tracking-[0.28em] text-white/75">
+              Kekayaan Bersih • {report.period.label || "Bulan Ini"}
             </p>
-            <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <span className="text-sm md:text-base font-black text-text-main leading-none">
-                {report.period.label || "Bulan Ini"}
-              </span>
-              {report.period.startDate && report.period.endDate ? (
-                <span className="text-xs text-text-muted leading-none">
-                  {report.period.startDate} s/d {report.period.endDate}
-                </span>
-              ) : null}
+            <h2 className="mt-3 text-4xl md:text-5xl font-black tracking-tighter tabular-nums">
+              {formatRp(report.position.netWorth)}
+            </h2>
+            {report.period.startDate && report.period.endDate ? (
+              <p className="mt-2 text-xs font-medium text-white/70">
+                {report.period.startDate} s/d {report.period.endDate}
+              </p>
+            ) : null}
+
+            <div className="mt-7 h-px w-full bg-white/20" />
+            <div className="mt-5 grid grid-cols-2 gap-4">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/60">
+                  Total Aset
+                </p>
+                <p className="mt-1 text-lg md:text-xl font-black tabular-nums">
+                  {formatRp(report.position.totalAssets)}
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/60">
+                  Total Kewajiban
+                </p>
+                <p className="mt-1 text-lg md:text-xl font-black tabular-nums">
+                  {formatRp(report.position.totalLiabilities)}
+                </p>
+              </div>
             </div>
+            <p className="mt-3 text-[11px] font-bold text-white/70">
+              Debt Ratio: {debtToAssetRatio.toFixed(1)}%
+            </p>
           </div>
         </div>
 
-        <div className="flex gap-2 flex-row flex-nowrap items-center rounded-2xl border border-card-border bg-card/95 p-2.5 shadow-[0_8px_22px_rgba(15,23,42,0.08)] overflow-x-auto pb-1">
-          <button
-            onClick={() => window.print()}
-            className="inline-flex shrink-0 items-center gap-2 px-3 py-2 rounded-xl border border-card-border bg-card text-sm font-bold text-text-main hover:bg-body/70"
-          >
-            <FileDown size={16} /> PDF
-          </button>
-          <button
-            onClick={exportCsv}
-            className="inline-flex shrink-0 items-center gap-2 px-3 py-2 rounded-xl border border-card-border bg-card text-sm font-bold text-text-main hover:bg-body/70"
-          >
-            <FileDown size={16} /> CSV
-          </button>
-
-          <div className="inline-flex shrink-0 items-center gap-2 px-3 py-2 rounded-xl border border-card-border bg-card min-w-[170px]">
-            <CalendarRange size={16} className="text-text-muted" />
+        <div className="surface-card p-6 flex flex-col gap-3">
+          <p className="text-[11px] font-black uppercase tracking-[0.2em] text-text-muted">
+            Periode & Ekspor
+          </p>
+          <div className="flex items-center gap-2 px-3 py-2.5 rounded-xl border border-card-border bg-body/40">
+            <CalendarRange size={16} className="text-text-muted shrink-0" />
             <select
               value={period}
               onChange={(e) => setPeriod(e.target.value)}
@@ -341,26 +350,40 @@ const Reports = () => {
               <option value="custom">Custom</option>
             </select>
           </div>
+
+          {period === "custom" ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="date"
+                value={customStart}
+                onChange={(e) => setCustomStart(e.target.value)}
+                className="flex-1 min-w-[130px] px-3 py-2 rounded-xl border border-card-border bg-body/50 text-xs text-text-main outline-none"
+              />
+              <input
+                type="date"
+                value={customEnd}
+                onChange={(e) => setCustomEnd(e.target.value)}
+                className="flex-1 min-w-[130px] px-3 py-2 rounded-xl border border-card-border bg-body/50 text-xs text-text-main outline-none"
+              />
+            </div>
+          ) : null}
+
+          <div className="mt-auto flex gap-2">
+            <button
+              onClick={() => window.print()}
+              className="flex-1 inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-card-border bg-card text-sm font-bold text-text-main hover:border-brand/40 transition-all"
+            >
+              <FileDown size={16} /> PDF
+            </button>
+            <button
+              onClick={exportCsv}
+              className="flex-1 inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-card-border bg-card text-sm font-bold text-text-main hover:border-brand/40 transition-all"
+            >
+              <FileDown size={16} /> CSV
+            </button>
+          </div>
         </div>
       </section>
-
-      {period === "custom" ? (
-        <section className={`${panelClass} flex flex-wrap items-center gap-3`}>
-          <input
-            type="date"
-            value={customStart}
-            onChange={(e) => setCustomStart(e.target.value)}
-            className="px-3 py-2 rounded-xl border border-card-border bg-body/50 text-sm text-text-main outline-none"
-          />
-          <span className="text-sm text-text-muted">sampai</span>
-          <input
-            type="date"
-            value={customEnd}
-            onChange={(e) => setCustomEnd(e.target.value)}
-            className="px-3 py-2 rounded-xl border border-card-border bg-body/50 text-sm text-text-main outline-none"
-          />
-        </section>
-      ) : null}
 
       <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <SummaryCard
@@ -379,7 +402,7 @@ const Reports = () => {
           title="Total Investasi"
           value={formatRp(report.summary.investment)}
           icon={PiggyBank}
-          tone="bg-blue-500/10 text-blue-500"
+          tone="bg-brand/10 text-brand"
         />
         <SummaryCard
           title="Net Cash Flow"
@@ -391,28 +414,6 @@ const Reports = () => {
               : "bg-rose-500/10 text-rose-500"
           }
           footer={`Saving Rate: ${Number(report.summary.savingsRate || 0).toFixed(1)}%`}
-        />
-      </section>
-
-      <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <SummaryCard
-          title="Total Aset"
-          value={formatRp(report.position.totalAssets)}
-          icon={Landmark}
-          tone="bg-emerald-500/10 text-emerald-500"
-          footer={`Debt Ratio: ${debtToAssetRatio.toFixed(1)}%`}
-        />
-        <SummaryCard
-          title="Total Kewajiban"
-          value={formatRp(report.position.totalLiabilities)}
-          icon={TrendingDown}
-          tone="bg-rose-500/10 text-rose-500"
-        />
-        <SummaryCard
-          title="Kekayaan Bersih"
-          value={formatRp(report.position.netWorth)}
-          icon={Scale}
-          tone="bg-sky-500/10 text-sky-500"
         />
       </section>
 
@@ -604,8 +605,8 @@ const Reports = () => {
           {
             label: "Investasi",
             value: Number(report.comparison.investment) || 0,
-            color: "bg-blue-500",
-            text: "text-blue-500",
+            color: "bg-brand",
+            text: "text-brand",
           },
           {
             label: "Pengeluaran",
@@ -648,7 +649,8 @@ const Reports = () => {
       </section>
 
       {isLoading ? (
-        <div className="text-sm text-text-muted font-medium">
+        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-text-muted">
+          <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
           Memuat laporan...
         </div>
       ) : null}

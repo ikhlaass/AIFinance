@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import axios from "axios";
+import { SkeletonRows } from "../components/Skeleton";
 import {
   Search,
   Filter,
@@ -23,6 +24,9 @@ const Transactions = () => {
   const [transactions, setTransactions] = useState([]);
   const [wallets, setWallets] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [showAllTransactions, setShowAllTransactions] = useState(false);
+  const RECENT_TRANSACTIONS_LIMIT = 20;
+  const MAX_TRANSACTIONS_LIMIT = 500;
 
   // Dropdown States
   const [activeDropdown, setActiveDropdown] = useState(null); // 'type', 'wallet', 'date', 'menu_id'
@@ -85,7 +89,8 @@ const Transactions = () => {
   const fetchTransactions = async () => {
     setIsLoading(true);
     try {
-      const params = {};
+      const limit = showAllTransactions ? MAX_TRANSACTIONS_LIMIT : RECENT_TRANSACTIONS_LIMIT;
+      const params = { limit };
       if (filterType) params.type = filterType;
       if (filterWallet) params.wallet_id = filterWallet;
 
@@ -100,8 +105,8 @@ const Transactions = () => {
 
       const res = await axios.get("/api/transactions", { params });
       setTransactions(res.data);
-    } catch (error) {
-      console.error("Failed to fetch transactions:", error);
+    } catch {
+      console.error("Failed to fetch transactions:");
     } finally {
       setIsLoading(false);
     }
@@ -126,6 +131,7 @@ const Transactions = () => {
     customStart,
     customEnd,
     searchQuery,
+    showAllTransactions,
   ]);
 
   useEffect(() => {
@@ -150,7 +156,7 @@ const Transactions = () => {
       await axios.delete(`/api/transactions/${id}`);
       setActiveDropdown(null);
       fetchTransactions();
-    } catch (error) {
+    } catch {
       alert("Gagal menghapus transaksi");
     }
   };
@@ -177,17 +183,31 @@ const Transactions = () => {
     document.body.removeChild(link);
   };
 
+    const searchFiltered = useMemo(() => {
+    if (!searchQuery) return transactions;
+    return transactions.filter(
+      (t) =>
+        (t.description || "")
+          .toLowerCase()
+          .includes(searchQuery.toLowerCase()) ||
+        (t.category || "").toLowerCase().includes(searchQuery.toLowerCase()),
+    );
+  }, [transactions, searchQuery]);
+
+  const summary = useMemo(() => {
+    return searchFiltered.reduce(
+      (acc, t) => {
+        const amt = parseFloat(t.amount) || 0;
+        if (t.type === "income") acc.income += amt;
+        else acc.expense += amt;
+        return acc;
+      },
+      { income: 0, expense: 0 },
+    );
+  }, [searchFiltered]);
+
   const groupTransactions = () => {
-    let filtered = transactions;
-    if (searchQuery) {
-      filtered = filtered.filter(
-        (t) =>
-          (t.description || "")
-            .toLowerCase()
-            .includes(searchQuery.toLowerCase()) ||
-          (t.category || "").toLowerCase().includes(searchQuery.toLowerCase()),
-      );
-    }
+    const filtered = searchFiltered;
     return filtered.reduce((groups, t) => {
       const d = new Date(t.date);
       const day = d.toLocaleDateString("id-ID", { weekday: "long" });
@@ -208,6 +228,7 @@ const Transactions = () => {
   };
 
   const groupedData = groupTransactions();
+  const groupedEntries = Object.values(groupedData);
 
   const selectedWalletName =
     wallets.find((w) => String(w.id) === String(filterWallet))?.name ||
@@ -244,272 +265,284 @@ const Transactions = () => {
 
   return (
     <div
-      className="space-y-7 pb-20 animate-in fade-in duration-700 font-sans"
+      className="space-y-8 pb-24 animate-in fade-in duration-700 font-sans"
       ref={dropdownRef}
     >
-      <section className="rounded-[1.5rem] border border-card-border bg-card shadow-sm overflow-visible">
-        <div className="flex items-center gap-3 px-4 py-3 border-b border-card-border/60">
-          <Search size={18} className="text-text-muted shrink-0" />
+      {/* Premium Hero Section */}
+      <section className="relative overflow-hidden rounded-[2.5rem] bg-card border border-card-border shadow-2xl p-8 md:p-10 text-text-main flex flex-col md:flex-row items-center justify-between gap-8">
+        <div className="absolute top-0 right-0 w-64 h-64 bg-brand/5 rounded-full blur-[80px] pointer-events-none" />
+        <div className="absolute bottom-0 left-0 w-64 h-64 bg-emerald-500/5 rounded-full blur-[80px] pointer-events-none" />
+        
+        <div className="relative z-10">
+          <p className="text-[10px] font-black uppercase tracking-[0.24em] text-text-muted mb-2">
+            Net Cash Flow Filtered
+          </p>
+          <div className="flex items-center gap-3">
+            <h2 className={cn(
+              "text-4xl md:text-5xl font-black tracking-tighter tabular-nums",
+              (summary.income - summary.expense) >= 0 ? "text-emerald-500" : "text-rose-500"
+            )}>
+              {summary.income - summary.expense >= 0 ? "+" : ""}
+              {formatRp(summary.income - summary.expense)}
+            </h2>
+          </div>
+          <p className="mt-3 text-xs font-bold text-text-muted flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-brand animate-pulse" />
+            {searchFiltered.length} transaksi ditampilkan {activeChips.length > 0 ? " (terfilter)" : ""}
+          </p>
+        </div>
+
+        <div className="relative z-10 flex gap-4 md:gap-6 w-full md:w-auto">
+          <div className="bg-body/50 backdrop-blur-xl p-5 rounded-3xl border border-card-border/50 flex-1 md:w-48 shadow-lg shadow-black/5">
+            <div className="flex items-center gap-3 mb-2">
+              <div className="w-8 h-8 rounded-full bg-emerald-500/10 text-emerald-500 flex items-center justify-center">
+                <ArrowUpRight size={16} strokeWidth={3} />
+              </div>
+              <span className="text-[10px] font-black uppercase tracking-widest text-text-muted">In</span>
+            </div>
+            <p className="text-xl font-black text-emerald-500 tabular-nums">{formatRp(summary.income)}</p>
+          </div>
+          <div className="bg-body/50 backdrop-blur-xl p-5 rounded-3xl border border-card-border/50 flex-1 md:w-48 shadow-lg shadow-black/5">
+            <div className="flex items-center gap-3 mb-2">
+              <div className="w-8 h-8 rounded-full bg-rose-500/10 text-rose-500 flex items-center justify-center">
+                <ArrowDownRight size={16} strokeWidth={3} />
+              </div>
+              <span className="text-[10px] font-black uppercase tracking-widest text-text-muted">Out</span>
+            </div>
+            <p className="text-xl font-black text-rose-500 tabular-nums">{formatRp(summary.expense)}</p>
+          </div>
+        </div>
+      </section>
+
+      {/* Floating Filters Bar */}
+      <section className="sticky top-20 z-30 bg-body/80 backdrop-blur-xl border border-card-border/50 rounded-full p-2 flex flex-col md:flex-row md:items-center gap-3 shadow-lg shadow-black/5">
+        <div className="flex-1 flex items-center gap-3 px-4 h-10 border-b md:border-b-0 md:border-r border-card-border/50">
+          <Search size={16} className="text-brand shrink-0" />
           <input
             type="text"
             placeholder="Cari transaksi..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-transparent border-none text-text-main placeholder-text-muted text-sm outline-none font-medium h-8"
+            className="w-full bg-transparent border-none text-text-main placeholder-text-muted text-sm outline-none font-bold"
           />
         </div>
 
-        <div className="px-4 py-3">
-          <div className="flex flex-wrap items-center gap-3 relative">
-            <div className="relative">
-              <FilterButton id="type" icon={Filter} label={selectedTypeLabel} />
-              {activeDropdown === "type" && (
-                <div className="absolute top-full left-0 mt-2 w-48 bg-card border border-card-border shadow-xl rounded-xl z-40 py-2 overflow-hidden animate-in zoom-in-95">
-                  {["", "income", "expense"].map((t, i) => (
-                    <button
-                      key={i}
-                      onClick={() => {
-                        setFilterType(t);
-                        setActiveDropdown(null);
-                      }}
-                      className="w-full text-left px-4 py-2 text-sm text-text-main hover:bg-body/50"
-                    >
-                      {t === ""
-                        ? "Semua Tipe"
-                        : t === "income"
-                          ? "Pemasukan"
-                          : "Pengeluaran"}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="relative">
-              <FilterButton
-                id="wallet"
-                icon={CreditCard}
-                label={selectedWalletName}
-              />
-              {activeDropdown === "wallet" && (
-                <div className="absolute top-full left-0 mt-2 w-56 bg-card border border-card-border shadow-xl rounded-xl z-40 py-2 overflow-hidden animate-in zoom-in-95">
+        <div className="flex items-center gap-2 px-2 pb-2 md:pb-0 relative overflow-visible">
+          <div className="relative">
+            <FilterButton id="type" icon={Filter} label={selectedTypeLabel} />
+            {activeDropdown === "type" && (
+              <div className="absolute top-full left-0 mt-3 w-48 bg-card border border-card-border shadow-2xl rounded-2xl z-50 p-2 animate-in slide-in-from-top-2">
+                {["", "income", "expense"].map((t, i) => (
                   <button
+                    key={i}
                     onClick={() => {
-                      setFilterWallet("");
+                      setFilterType(t);
                       setActiveDropdown(null);
                     }}
-                    className="w-full text-left px-4 py-2 text-sm text-text-main hover:bg-body/50"
+                    className="w-full text-left px-4 py-2.5 rounded-xl text-xs font-bold text-text-main hover:bg-brand/10 hover:text-brand transition-colors"
                   >
-                    Semua Dompet
+                    {t === "" ? "Semua Tipe" : t === "income" ? "Pemasukan" : "Pengeluaran"}
                   </button>
-                  {wallets.map((w) => (
-                    <button
-                      key={w.id}
-                      onClick={() => {
-                        setFilterWallet(w.id);
-                        setActiveDropdown(null);
-                      }}
-                      className="w-full text-left px-4 py-2 text-sm text-text-main hover:bg-body/50"
-                    >
-                      {w.name}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="relative">
-              <FilterButton id="date" icon={Calendar} label={dateFilter} />
-              {activeDropdown === "date" && (
-                <div className="absolute top-full left-0 mt-2 w-52 bg-card border border-card-border shadow-xl rounded-xl z-40 py-2 overflow-hidden animate-in zoom-in-95">
-                  {[
-                    "Semua Waktu",
-                    "Hari Ini",
-                    "Minggu Ini",
-                    "Bulan Ini",
-                    "Custom",
-                  ].map((d, i) => (
-                    <div key={i}>
-                      <button
-                        onClick={() => {
-                          setDateFilter(d);
-                          if (d !== "Custom") setActiveDropdown(null);
-                        }}
-                        className={cn(
-                          "w-full text-left px-4 py-2 text-sm text-text-main hover:bg-body/50 flex items-center justify-between",
-                          dateFilter === d &&
-                            "text-blue-500 font-bold bg-blue-500/5",
-                        )}
-                      >
-                        {d}
-                        {dateFilter === d && <span className="text-xs">✓</span>}
-                      </button>
-
-                      {d === "Custom" && dateFilter === "Custom" && (
-                        <div className="px-4 py-3 space-y-2 bg-body/30 border-t border-card-border/50">
-                          <input
-                            type="date"
-                            value={customStart}
-                            onChange={(e) => setCustomStart(e.target.value)}
-                            className="w-full bg-body border border-card-border text-xs rounded px-2 py-1 outline-none text-text-main"
-                          />
-                          <input
-                            type="date"
-                            value={customEnd}
-                            onChange={(e) => setCustomEnd(e.target.value)}
-                            className="w-full bg-body border border-card-border text-xs rounded px-2 py-1 outline-none text-text-main"
-                          />
-                          <button
-                            onClick={() => setActiveDropdown(null)}
-                            className="w-full bg-blue-500 text-white text-xs py-1 rounded font-bold"
-                          >
-                            Terapkan
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
 
-          {activeChips.length > 0 && (
-            <div className="mt-3 flex flex-wrap gap-2">
-              {activeChips.map((chip, idx) => (
-                <span
-                  key={idx}
-                  className="text-[10px] font-bold tracking-wide uppercase px-2.5 py-1 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20"
+          <div className="relative">
+            <FilterButton id="wallet" icon={CreditCard} label={selectedWalletName} />
+            {activeDropdown === "wallet" && (
+              <div className="absolute top-full left-0 mt-3 w-56 bg-card border border-card-border shadow-2xl rounded-2xl z-50 p-2 animate-in slide-in-from-top-2">
+                <button
+                  onClick={() => {
+                    setFilterWallet("");
+                    setActiveDropdown(null);
+                  }}
+                  className="w-full text-left px-4 py-2.5 rounded-xl text-xs font-bold text-text-main hover:bg-brand/10 hover:text-brand transition-colors"
                 >
-                  {chip}
-                </span>
-              ))}
-            </div>
-          )}
+                  Semua Dompet
+                </button>
+                {wallets.map((w) => (
+                  <button
+                    key={w.id}
+                    onClick={() => {
+                      setFilterWallet(w.id);
+                      setActiveDropdown(null);
+                    }}
+                    className="w-full text-left px-4 py-2.5 rounded-xl text-xs font-bold text-text-main hover:bg-brand/10 hover:text-brand transition-colors"
+                  >
+                    {w.name}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="relative">
+            <FilterButton id="date" icon={Calendar} label={dateFilter} />
+            {activeDropdown === "date" && (
+              <div className="absolute top-full right-0 md:left-0 mt-3 w-52 bg-card border border-card-border shadow-2xl rounded-2xl z-50 p-2 animate-in slide-in-from-top-2">
+                {["Semua Waktu", "Hari Ini", "Minggu Ini", "Bulan Ini", "Custom"].map((d, i) => (
+                  <div key={i}>
+                    <button
+                      onClick={() => {
+                        setDateFilter(d);
+                        if (d !== "Custom") setActiveDropdown(null);
+                      }}
+                      className={cn(
+                        "w-full text-left px-4 py-2.5 rounded-xl text-xs font-bold transition-colors flex items-center justify-between",
+                        dateFilter === d ? "bg-brand text-white shadow-md shadow-brand/20" : "text-text-main hover:bg-brand/10 hover:text-brand"
+                      )}
+                    >
+                      {d}
+                    </button>
+                    {d === "Custom" && dateFilter === "Custom" && (
+                      <div className="mt-2 p-3 space-y-3 bg-body/50 rounded-xl border border-card-border">
+                        <input
+                          type="date"
+                          value={customStart}
+                          onChange={(e) => setCustomStart(e.target.value)}
+                          className="w-full bg-card border border-card-border text-xs font-bold rounded-lg px-3 py-2 outline-none text-text-main focus:border-brand transition-colors"
+                        />
+                        <input
+                          type="date"
+                          value={customEnd}
+                          onChange={(e) => setCustomEnd(e.target.value)}
+                          className="w-full bg-card border border-card-border text-xs font-bold rounded-lg px-3 py-2 outline-none text-text-main focus:border-brand transition-colors"
+                        />
+                        <button
+                          onClick={() => setActiveDropdown(null)}
+                          className="w-full bg-brand hover:bg-brand-hover text-white text-xs py-2 rounded-lg font-black uppercase tracking-wider transition-colors shadow-lg shadow-brand/20"
+                        >
+                          Terapkan
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </section>
 
-      {/* DATE-GROUPED TRANSACTIONS */}
-      <section className="space-y-6">
+      {/* Selected Filters Chips */}
+      {activeChips.length > 0 && (
+        <div className="flex flex-wrap gap-2 px-2 -mt-3">
+          {activeChips.map((chip, idx) => (
+            <span
+              key={idx}
+              className="text-[9px] font-black tracking-widest uppercase px-3 py-1.5 rounded-full bg-brand/10 text-brand border border-brand/20 shadow-sm"
+            >
+              {chip}
+            </span>
+          ))}
+        </div>
+      )}
+
+      {/* Transactions List */}
+      <section className="space-y-8">
         {isLoading ? (
-          <div className="text-center py-10 text-sm text-text-muted rounded-xl border border-dashed border-card-border bg-card/60">
-            Memuat...
-          </div>
-        ) : Object.keys(groupedData).length === 0 ? (
-          <div className="text-center py-12 text-text-muted text-sm border-2 border-dashed border-card-border rounded-xl bg-card/50">
-            Tidak ada transaksi ditemukan.
+          <SkeletonRows count={5} />
+        ) : groupedEntries.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-20 bg-card/30 rounded-[3rem] border-2 border-dashed border-card-border">
+            <div className="w-16 h-16 rounded-full bg-body flex items-center justify-center mb-4">
+              <Search size={24} className="text-text-muted" />
+            </div>
+            <p className="text-sm font-bold text-text-muted">Tidak ada transaksi ditemukan.</p>
           </div>
         ) : (
-          Object.values(groupedData).map((group, index) => (
-            <div
-              key={index}
-              className="animate-in fade-in slide-in-from-bottom-2 duration-300"
-            >
-              {/* Autofint Style Date Header */}
-              <div className="flex justify-between items-end pb-2 mb-2 px-1">
-                <h3 className="text-[13px] font-bold text-blue-500">
+          groupedEntries.map((group, index) => (
+            <div key={index} className="animate-in fade-in slide-in-from-bottom-4 duration-500" style={{ animationDelay: `${index * 100}ms` }}>
+              {/* Modern Date Header */}
+              <div className="flex items-center gap-4 mb-4 px-2">
+                <h3 className="text-xs font-black uppercase tracking-widest text-text-main">
                   {group.date}
                 </h3>
-                <span
-                  className={cn(
-                    "text-[13px] font-bold",
-                    group.total > 0
-                      ? "text-emerald-500"
-                      : group.total < 0
-                        ? "text-rose-500"
-                        : "text-text-muted",
-                  )}
-                >
-                  {group.total > 0 ? "+" : ""}
-                  {formatRp(group.total)}
+                <div className="h-[1px] flex-1 bg-card-border/50" />
+                <span className={cn(
+                  "text-xs font-black tabular-nums px-3 py-1 rounded-full",
+                  group.total > 0 ? "bg-emerald-500/10 text-emerald-500" : group.total < 0 ? "bg-rose-500/10 text-rose-500" : "bg-body text-text-muted"
+                )}>
+                  {group.total > 0 ? "+" : ""}{formatRp(group.total)}
                 </span>
               </div>
 
-              {/* Transactions Container (No heavy border) */}
-              <div className="bg-card border border-card-border/60 rounded-[1.35rem] overflow-visible divide-y divide-card-border/50 shadow-sm">
-                {group.items.map((t) => (
-                  <div
-                    key={t.id}
-                    className="flex items-start justify-between gap-4 p-4 sm:px-5 min-h-[76px] hover:bg-body/20 transition-colors"
-                  >
-                    {/* Left: Round Icon & Labels */}
-                    <div className="flex items-start gap-4 min-w-0 flex-1">
-                      <div
-                        className={cn(
-                          "w-10 h-10 rounded-full flex items-center justify-center shrink-0 border",
-                          t.type === "income"
-                            ? "bg-emerald-50 text-emerald-500 border-emerald-100 dark:bg-emerald-500/10 dark:border-emerald-500/20"
-                            : "bg-rose-50 text-rose-500 border-rose-100 dark:bg-rose-500/10 dark:border-rose-500/20",
-                        )}
-                      >
-                        {t.type === "income" ? (
-                          <ArrowUpRight size={18} strokeWidth={2.5} />
-                        ) : (
-                          <ArrowDownRight size={18} strokeWidth={2.5} />
-                        )}
+              {/* Transactions Cards */}
+              <div className="space-y-3">
+                {group.items.map((t) => {
+                  const isIncome = t.type === "income";
+                  return (
+                    <div
+                      key={t.id}
+                      className="group relative flex items-center gap-4 p-4 md:p-5 bg-card hover:bg-card-hover border border-card-border rounded-3xl transition-all shadow-[0_4px_20px_-10px_rgba(0,0,0,0.1)] hover:shadow-xl overflow-visible"
+                    >
+                      <div className={cn(
+                        "w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 shadow-inner",
+                        isIncome ? "bg-gradient-to-br from-emerald-400 to-emerald-600 text-white" : "bg-gradient-to-br from-rose-400 to-rose-600 text-white"
+                      )}>
+                        {isIncome ? <ArrowUpRight size={22} strokeWidth={3} /> : <ArrowDownRight size={22} strokeWidth={3} />}
                       </div>
 
-                      <div className="flex flex-col min-w-0">
-                        <span className="text-[14px] font-bold text-text-main line-clamp-1">
+                      <div className="flex-1 min-w-0">
+                        <h4 className="text-sm md:text-base font-black text-text-main truncate mb-0.5">
                           {t.description || "Tanpa deskripsi"}
+                        </h4>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider bg-body px-2 py-0.5 rounded-md">
+                            {t.category || "Umum"}
+                          </span>
+                          <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider flex items-center gap-1">
+                            <CreditCard size={10} /> {t.wallet_name || "Cash"}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col items-end shrink-0 gap-1">
+                        <span className={cn(
+                          "text-base md:text-lg font-black tabular-nums",
+                          isIncome ? "text-emerald-500" : "text-rose-500"
+                        )}>
+                          {isIncome ? "+" : ""}{formatRp(t.amount)}
                         </span>
-                        <span className="text-[11px] font-medium text-text-muted mt-0.5 line-clamp-1">
-                          {t.category || "Umum"} &bull;{" "}
-                          {t.wallet_name || "Cash"}
-                        </span>
+                        
+                        {/* Hover Actions Menu */}
+                        <div className="relative">
+                          <button
+                            onClick={() => setActiveDropdown(activeDropdown === t.id ? null : t.id)}
+                            className="p-1.5 text-text-muted hover:text-text-main bg-body hover:bg-card-border rounded-lg transition-colors"
+                          >
+                            <MoreVertical size={14} />
+                          </button>
+                          
+                          {activeDropdown === t.id && (
+                            <div className="absolute right-0 top-full mt-2 w-36 bg-card border border-card-border shadow-2xl rounded-xl z-50 p-1.5 animate-in zoom-in-95">
+                              <button onClick={() => handleEdit(t)} className="w-full flex items-center gap-3 px-3 py-2 text-xs font-bold text-text-main hover:bg-brand/10 hover:text-brand rounded-lg transition-colors">
+                                <Edit size={14} /> Edit
+                              </button>
+                              <button onClick={() => handleDelete(t.id)} className="w-full flex items-center gap-3 px-3 py-2 text-xs font-bold text-rose-500 hover:bg-rose-500/10 rounded-lg transition-colors">
+                                <Trash2 size={14} /> Hapus
+                              </button>
+                            </div>
+                          )}
+                        </div>
                       </div>
                     </div>
-
-                    {/* Right: Amount & Dots */}
-                    <div className="flex items-center gap-1 sm:gap-3 shrink-0 self-center">
-                      <span
-                        className={cn(
-                          "text-[14px] font-black whitespace-nowrap min-w-[110px] text-right",
-                          t.type === "income"
-                            ? "text-emerald-500"
-                            : "text-rose-500",
-                        )}
-                      >
-                        {t.type === "income" ? "+" : ""}
-                        {formatRp(t.amount)}
-                      </span>
-
-                      <div className="relative">
-                        <button
-                          onClick={() =>
-                            setActiveDropdown(
-                              activeDropdown === t.id ? null : t.id,
-                            )
-                          }
-                          className="p-1 px-2 text-text-muted hover:text-text-main transition-colors"
-                        >
-                          <MoreVertical size={16} />
-                        </button>
-
-                        {activeDropdown === t.id && (
-                          <div className="absolute right-0 bottom-full mb-1 w-32 bg-card border border-card-border shadow-md rounded-md z-[60] py-1 animate-in zoom-in-95">
-                            <button
-                              onClick={() => handleEdit(t)}
-                              className="w-full flex items-center gap-2 px-3 py-1.5 text-xs font-bold text-text-main hover:bg-body/50 border-b border-card-border/50"
-                            >
-                              <Edit size={14} className="text-blue-500" /> Edit
-                            </button>
-                            <button
-                              onClick={() => handleDelete(t.id)}
-                              className="w-full flex items-center gap-2 px-3 py-1.5 text-xs font-bold text-rose-500 hover:bg-rose-500/10"
-                            >
-                              <Trash2 size={14} /> Hapus
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           ))
         )}
+
+        <div className="pt-6 flex justify-center">
+          <button
+            type="button"
+            onClick={() => setShowAllTransactions((value) => !value)}
+            className="rounded-full bg-brand hover:bg-brand-hover px-6 py-3 text-[11px] font-black uppercase tracking-[0.2em] text-white transition-all shadow-xl shadow-brand/25 active:scale-95"
+          >
+            {showAllTransactions ? "Tampilkan Lebih Sedikit" : "Tampilkan Lebih Banyak"}
+          </button>
+        </div>
       </section>
     </div>
   );

@@ -32,16 +32,16 @@ function buildTrendData(data) {
         fill: true,
         label: "Pengeluaran",
         data: data.map((d) => Number(d.total)),
-        borderColor: "#0ea5e9",
+        borderColor: "#4f46e5",
         backgroundColor: (context) => {
           const ctx = context.chart.ctx;
           const gradient = ctx.createLinearGradient(0, 0, 0, 250);
-          gradient.addColorStop(0, "rgba(14, 165, 233, 0.5)");
-          gradient.addColorStop(1, "rgba(14, 165, 233, 0.0)");
+          gradient.addColorStop(0, "rgba(79, 70, 229, 0.45)");
+          gradient.addColorStop(1, "rgba(79, 70, 229, 0.0)");
           return gradient;
         },
         borderWidth: 3,
-        pointBackgroundColor: "#0ea5e9",
+        pointBackgroundColor: "#4f46e5",
         pointBorderColor: "#ffffff",
         pointBorderWidth: 2,
         pointRadius: 0,

@@ -59,9 +59,13 @@ async function initDB() {
         category VARCHAR(50) NOT NULL,
         description TEXT,
         transaction_date DATE NOT NULL,
+        asset_id INT DEFAULT NULL,
+        debt_id INT DEFAULT NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-        FOREIGN KEY (wallet_id) REFERENCES wallets(id) ON DELETE CASCADE
+        FOREIGN KEY (wallet_id) REFERENCES wallets(id) ON DELETE CASCADE,
+        FOREIGN KEY (asset_id) REFERENCES assets(id) ON DELETE SET NULL,
+        FOREIGN KEY (debt_id) REFERENCES debts(id) ON DELETE SET NULL
       )
     `);
     console.log("Transactions table is ready.");
@@ -94,9 +98,12 @@ async function initDB() {
         id INT AUTO_INCREMENT PRIMARY KEY,
         user_id INT NOT NULL,
         name VARCHAR(120) NOT NULL,
-        type ENUM('mortgage', 'vehicle', 'credit-card', 'business', 'other') NOT NULL DEFAULT 'other',
+        lender_name VARCHAR(100) NULL,
+        type ENUM('mortgage', 'vehicle', 'credit-card', 'paylater', 'bank-loan', 'personal', 'business', 'other') NOT NULL DEFAULT 'other',
         principal DECIMAL(15,2) NOT NULL DEFAULT 0,
+        dp_amount DECIMAL(15,2) NOT NULL DEFAULT 0,
         annual_interest_rate DECIMAL(5,2) NOT NULL DEFAULT 0,
+        interest_type ENUM('flat', 'effective', 'annuity', 'fixed') NOT NULL DEFAULT 'fixed',
         tenor_months INT NOT NULL DEFAULT 0,
         monthly_payment DECIMAL(15,2) NOT NULL DEFAULT 0,
         paid_amount DECIMAL(15,2) NOT NULL DEFAULT 0,
@@ -104,7 +111,9 @@ async function initDB() {
         elapsed_months INT NOT NULL DEFAULT 0,
         status ENUM('active', 'paid') NOT NULL DEFAULT 'active',
         start_date DATE NOT NULL,
+        due_date_day INT NULL,
         wallet_id INT NULL,
+        auto_debit BOOLEAN DEFAULT false,
         notes TEXT,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

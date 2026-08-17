@@ -10,8 +10,6 @@ const yahooFinance = new YahooFinance({
 });
 
 const db = require("./db");
-// Initialize Telegram Bot & AI Listener alongside Express
-const { sendTelegramMessage } = require("./bot");
 
 const app = express();
 const port = process.env.PORT || 5000;
@@ -34,12 +32,6 @@ const CURATED_TICKER_SUGGESTIONS = [
 const toIso = (value) => new Date(value).toISOString();
 const toDateOnly = (value) => new Date(value).toISOString().split("T")[0];
 const roundMoney = (value) => Math.round((Number(value) || 0) * 100) / 100;
-
-function shiftMonths(dateValue, months) {
-  const base = new Date(`${toDateOnly(dateValue)}T00:00:00`);
-  base.setMonth(base.getMonth() + months);
-  return base;
-}
 
 function parseReportPeriod(period, startDate, endDate) {
   const now = new Date();
@@ -98,26 +90,53 @@ function addMonthsToDate(dateValue, months) {
 
 function calculateDebtSnapshot(
   principal,
+  dpAmount,
   annualInterestRate,
+  interestType,
   tenorMonths,
   elapsedMonths,
 ) {
-  const principalValue = Number(principal) || 0;
+  const principalValue = Math.max(0, (Number(principal) || 0) - (Number(dpAmount) || 0));
   const rate = Number(annualInterestRate) || 0;
-  const tenorValue = Math.max(1, Number(tenorMonths) || 0);
+  const tenorValue = Math.max(0, Number(tenorMonths) || 0);
   const elapsedValue = Math.max(0, Number(elapsedMonths) || 0);
   const monthlyRate = rate > 0 ? rate / 12 / 100 : 0;
 
-  const monthlyPayment =
-    monthlyRate > 0
-      ? principalValue *
-        (monthlyRate / (1 - Math.pow(1 + monthlyRate, -tenorValue)))
-      : principalValue / tenorValue;
+  let monthlyPayment = 0;
+  let totalInterest = 0;
+  let totalAmount = principalValue;
 
-  const paidMonths = Math.min(elapsedValue, tenorValue);
+  if (tenorValue > 0) {
+    if (interestType === 'annuity') {
+      monthlyPayment = monthlyRate > 0 
+        ? principalValue * (monthlyRate / (1 - Math.pow(1 + monthlyRate, -tenorValue)))
+        : principalValue / tenorValue;
+      totalAmount = monthlyPayment * tenorValue;
+    } else if (interestType === 'flat' || interestType === 'fixed') {
+      const totalFlatInterest = principalValue * monthlyRate * tenorValue;
+      monthlyPayment = (principalValue + totalFlatInterest) / tenorValue;
+      totalAmount = principalValue + totalFlatInterest;
+    } else if (interestType === 'effective') {
+      // Simplification for first month's payment
+      monthlyPayment = (principalValue / tenorValue) + (principalValue * monthlyRate);
+      totalAmount = monthlyPayment * tenorValue; // roughly
+    } else {
+      monthlyPayment = principalValue / tenorValue;
+      totalAmount = principalValue;
+    }
+  } else {
+    // If tenor is 0, there is no monthly payment, it's just a lump sum debt.
+    monthlyPayment = 0;
+    totalAmount = principalValue;
+  }
+
+  const paidMonths = tenorValue > 0 ? Math.min(elapsedValue, tenorValue) : elapsedValue;
+  
+  // Calculate paid amount based on elapsed months IF it wasn't manually paid. 
+  // Wait, for new debts elapsed is usually 0, so rawPaidAmount = 0.
   const rawPaidAmount = monthlyPayment * paidMonths;
-  const paidAmount = roundMoney(Math.min(principalValue, rawPaidAmount));
-  const remainingAmount = roundMoney(Math.max(0, principalValue - paidAmount));
+  const paidAmount = roundMoney(Math.min(totalAmount, rawPaidAmount));
+  const remainingAmount = roundMoney(Math.max(0, totalAmount - paidAmount));
 
   return {
     monthlyPayment: roundMoney(monthlyPayment),
@@ -132,283 +151,27 @@ function normalizeDebtRow(row) {
   return {
     id: row.id,
     name: row.name,
+    lenderName: row.lender_name || null,
     type: row.type,
     status: row.status,
     principal: Number(row.principal) || 0,
+    dpAmount: Number(row.dp_amount) || 0,
     monthly: Number(row.monthly_payment) || 0,
     paid: Number(row.paid_amount) || 0,
     remaining: Number(row.remaining_amount) || 0,
     interestRate: Number(row.annual_interest_rate) || 0,
+    interestType: row.interest_type || 'fixed',
     tenorMonths: Number(row.tenor_months) || 0,
     startDate: row.start_date ? toDateOnly(row.start_date) : null,
+    dueDateDay: row.due_date_day || null,
     walletId: row.wallet_id || null,
     walletName: row.wallet_name || null,
+    autoDebit: !!row.auto_debit,
     notes: row.notes || "",
     elapsedMonths: Number(row.elapsed_months) || 0,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
-}
-
-function toStartOfDay(dateValue) {
-  return new Date(`${toDateOnly(dateValue)}T00:00:00`);
-}
-
-function getDayDiff(targetDate, referenceDate = new Date()) {
-  const msPerDay = 24 * 60 * 60 * 1000;
-  const target = toStartOfDay(targetDate);
-  const reference = toStartOfDay(referenceDate);
-  return Math.round((target.getTime() - reference.getTime()) / msPerDay);
-}
-
-function buildReminderMeta(dueDate, today = new Date()) {
-  const daysUntilDue = getDayDiff(dueDate, today);
-
-  if (daysUntilDue === 7 || daysUntilDue === 3 || daysUntilDue === 1) {
-    return {
-      reminderType: `DUE_${daysUntilDue}`,
-      reminderKey: `due-${toDateOnly(dueDate)}-h${daysUntilDue}`,
-      urgencyLabel: `H-${daysUntilDue}`,
-    };
-  }
-
-  if (daysUntilDue === 0) {
-    return {
-      reminderType: "DUE_TODAY",
-      reminderKey: `due-${toDateOnly(dueDate)}-today`,
-      urgencyLabel: "Hari ini",
-    };
-  }
-
-  if (daysUntilDue < 0) {
-    const overdueDays = Math.abs(daysUntilDue);
-    if (overdueDays === 1 || overdueDays % 7 === 0) {
-      return {
-        reminderType: "OVERDUE",
-        reminderKey: `overdue-${toDateOnly(dueDate)}-d${overdueDays}`,
-        urgencyLabel: `Terlambat ${overdueDays} hari`,
-      };
-    }
-  }
-
-  return null;
-}
-
-function formatReminderMessage(debt, dueDate, meta) {
-  const monthlyPayment = Number(debt.monthly_payment) || 0;
-  const remainingAmount = Number(debt.remaining_amount) || 0;
-
-  return [
-    "*Pengingat Cicilan*",
-    "",
-    `Nama: *${debt.name}*`,
-    `Status: ${meta.urgencyLabel}`,
-    `Jatuh tempo: ${toDateOnly(dueDate)}`,
-    `Cicilan/bulan: Rp ${monthlyPayment.toLocaleString("id-ID")}`,
-    `Sisa hutang: Rp ${remainingAmount.toLocaleString("id-ID")}`,
-  ].join("\n");
-}
-
-async function sendDebtReminders(options = {}) {
-  const { source = "scheduler" } = options;
-  const envChatId = process.env.TELEGRAM_CHAT_ID?.trim();
-  let chatId = envChatId || "";
-
-  if (!chatId) {
-    const [userRows] = await db.query(
-      `SELECT telegram_id FROM users WHERE id = 1 LIMIT 1`,
-    );
-    chatId = String(userRows[0]?.telegram_id || "").trim();
-  }
-
-  if (!chatId) {
-    console.warn("[reminder] skip: TELEGRAM_CHAT_ID/telegram_id belum diatur");
-    return {
-      attempted: 0,
-      sent: 0,
-      skipped: 0,
-      failed: 0,
-      reason: "missing_chat_id",
-      source,
-    };
-  }
-
-  const [rows] = await db.query(
-    `SELECT id, user_id, name, monthly_payment, remaining_amount, start_date, elapsed_months, tenor_months
-     FROM debts
-     WHERE user_id = 1 AND status = 'active'`,
-  );
-
-  let attempted = 0;
-  let sent = 0;
-  let skipped = 0;
-  let failed = 0;
-  const errors = [];
-
-  for (const debt of rows) {
-    const nextInstallment = Number(debt.elapsed_months || 0) + 1;
-    const tenorMonths = Number(debt.tenor_months || 0);
-
-    if (tenorMonths <= 0 || nextInstallment > tenorMonths) {
-      skipped += 1;
-      continue;
-    }
-
-    const dueDate = shiftMonths(debt.start_date, nextInstallment);
-    const reminderMeta = buildReminderMeta(dueDate, new Date());
-
-    if (!reminderMeta) {
-      skipped += 1;
-      continue;
-    }
-
-    attempted += 1;
-
-    const [existingRows] = await db.query(
-      `SELECT id FROM debt_reminder_logs
-       WHERE user_id = ? AND debt_id = ? AND reminder_key = ?
-       LIMIT 1`,
-      [debt.user_id, debt.id, reminderMeta.reminderKey],
-    );
-
-    if (existingRows.length > 0) {
-      skipped += 1;
-      continue;
-    }
-
-    const message = formatReminderMessage(debt, dueDate, reminderMeta);
-
-    try {
-      await sendTelegramMessage(message, { chatId, parseMode: "Markdown" });
-
-      await db.query(
-        `INSERT INTO debt_reminder_logs (debt_id, user_id, reminder_type, reminder_key, due_date)
-         VALUES (?, ?, ?, ?, ?)`,
-        [
-          debt.id,
-          debt.user_id,
-          reminderMeta.reminderType,
-          reminderMeta.reminderKey,
-          toDateOnly(dueDate),
-        ],
-      );
-
-      sent += 1;
-    } catch (err) {
-      failed += 1;
-      if (errors.length < 3) {
-        errors.push(`debt:${debt.id} ${err.message}`);
-      }
-      console.error(
-        `[reminder] gagal kirim untuk debt ${debt.id} via ${source}:`,
-        err.message,
-      );
-    }
-  }
-
-  return {
-    attempted,
-    sent,
-    skipped,
-    failed,
-    reason: failed > 0 ? "partial_error" : "ok",
-    source,
-    errors,
-  };
-}
-
-let reminderJobRunning = false;
-let reminderTableReady = false;
-
-async function ensureReminderTable() {
-  if (reminderTableReady) return;
-
-  await db.query(`
-    CREATE TABLE IF NOT EXISTS debt_reminder_logs (
-      id INT AUTO_INCREMENT PRIMARY KEY,
-      debt_id INT NOT NULL,
-      user_id INT NOT NULL,
-      reminder_type VARCHAR(60) NOT NULL,
-      reminder_key VARCHAR(120) NOT NULL,
-      due_date DATE NOT NULL,
-      sent_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-      FOREIGN KEY (debt_id) REFERENCES debts(id) ON DELETE CASCADE,
-      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-      UNIQUE KEY uniq_debt_reminder_key (user_id, debt_id, reminder_key),
-      INDEX idx_debt_reminder_due_date (due_date),
-      INDEX idx_debt_reminder_sent_at (sent_at)
-    )
-  `);
-
-  await db.query(`
-    CREATE TABLE IF NOT EXISTS debt_reminder_job_logs (
-      id INT AUTO_INCREMENT PRIMARY KEY,
-      source VARCHAR(80) NOT NULL,
-      attempted INT NOT NULL DEFAULT 0,
-      sent INT NOT NULL DEFAULT 0,
-      skipped INT NOT NULL DEFAULT 0,
-      failed INT NOT NULL DEFAULT 0,
-      status VARCHAR(40) NOT NULL DEFAULT 'ok',
-      note VARCHAR(255),
-      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-      INDEX idx_debt_reminder_job_logs_created_at (created_at),
-      INDEX idx_debt_reminder_job_logs_source (source)
-    )
-  `);
-
-  reminderTableReady = true;
-}
-
-async function writeReminderJobLog(result, note = null) {
-  await db.query(
-    `INSERT INTO debt_reminder_job_logs (source, attempted, sent, skipped, failed, status, note)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    [
-      result.source || "scheduler",
-      Number(result.attempted) || 0,
-      Number(result.sent) || 0,
-      Number(result.skipped) || 0,
-      Number(result.failed) || 0,
-      result.reason || "ok",
-      note,
-    ],
-  );
-}
-
-async function runReminderJob(source = "scheduler") {
-  if (reminderJobRunning) {
-    return;
-  }
-
-  reminderJobRunning = true;
-  try {
-    await ensureReminderTable();
-    const result = await sendDebtReminders({ source });
-    await writeReminderJobLog(
-      result,
-      Array.isArray(result.errors) && result.errors.length > 0
-        ? result.errors.join(" | ")
-        : null,
-    );
-    console.log(
-      `[reminder] ${source} done | attempted=${result.attempted} sent=${result.sent} skipped=${result.skipped} failed=${result.failed || 0}`,
-    );
-  } catch (err) {
-    await writeReminderJobLog(
-      {
-        source,
-        attempted: 0,
-        sent: 0,
-        skipped: 0,
-        failed: 1,
-        reason: "job_failed",
-      },
-      err.message,
-    );
-    console.error(`[reminder] ${source} failed:`, err.message);
-  } finally {
-    reminderJobRunning = false;
-  }
 }
 
 async function getMarketQuoteInIdr(ticker, options = {}) {
@@ -497,6 +260,7 @@ app.use(limiter); // Apply default rate limit to all routes
 const validateRequest = (req, res, next) => {
   const errors = validationResult(req);
   if (!errors.isEmpty()) {
+    console.error("Validation Error: ", errors.array());
     return res.status(400).json({
       error: "Validasi input gagal",
       details: errors.array().map((e) => ({ field: e.param, message: e.msg })),
@@ -510,13 +274,6 @@ const validateRequest = (req, res, next) => {
 function handleApiError(req, res, err, message = "Database error") {
   console.error(`[${req.method} ${req.path}]`, err);
   return res.status(500).json({ error: message });
-}
-
-function maskTelegramId(value) {
-  const raw = String(value || "").trim();
-  if (!raw) return "";
-  if (raw.length <= 4) return raw;
-  return `${raw.slice(0, 2)}${"*".repeat(Math.max(1, raw.length - 4))}${raw.slice(-2)}`;
 }
 
 async function ensureUserSettingsTable() {
@@ -1055,34 +812,21 @@ async function getOrCreateUserSettings(userId = 1) {
 app.get("/api/settings/overview", async (req, res) => {
   try {
     const [userRows] = await db.query(
-      `SELECT id, name, email, telegram_id FROM users WHERE id = 1 LIMIT 1`,
+      `SELECT id, name, email FROM users WHERE id = 1 LIMIT 1`,
     );
     const user = userRows[0] || {
       id: 1,
       name: "User",
       email: "",
-      telegram_id: null,
     };
 
     const settings = await getOrCreateUserSettings(1);
-    const envBotUsername = String(process.env.TELEGRAM_BOT_USERNAME || "")
-      .trim()
-      .replace(/^@/, "");
-    const botLink = envBotUsername
-      ? `https://t.me/${envBotUsername}?start=connect_autofint`
-      : null;
 
     res.json({
       user: {
         id: user.id,
         name: user.name,
         email: user.email,
-      },
-      telegram: {
-        connected: Boolean(user.telegram_id),
-        chatIdMasked: maskTelegramId(user.telegram_id),
-        botUsername: envBotUsername || null,
-        botLink,
       },
       preferences: {
         monthlyBudget: Number(settings.monthly_budget) || 0,
@@ -1189,48 +933,13 @@ app.post(
   },
 );
 
-app.post("/api/settings/telegram/test", strictLimiter, async (req, res) => {
-  try {
-    const [userRows] = await db.query(
-      `SELECT telegram_id FROM users WHERE id = 1 LIMIT 1`,
-    );
-    const dbChatId = String(userRows[0]?.telegram_id || "").trim();
-    const envChatId = String(process.env.TELEGRAM_CHAT_ID || "").trim();
-    const chatId = dbChatId || envChatId;
 
-    if (!chatId) {
-      return res.status(400).json({
-        error:
-          "Telegram belum terhubung. Klik Hubungkan Telegram lalu kirim /start ke bot.",
-      });
-    }
-
-    await sendTelegramMessage(
-      "✅ *Koneksi Telegram berhasil*\n\nBot sudah terhubung dengan akun AUTOFINT Anda.",
-      { chatId, parseMode: "Markdown" },
-    );
-
-    return res.json({ success: true });
-  } catch (err) {
-    return handleApiError(req, res, err, "Gagal mengirim pesan test Telegram");
-  }
-});
-
-app.post(
-  "/api/settings/telegram/disconnect",
-  strictLimiter,
-  async (req, res) => {
-    try {
-      await db.query(`UPDATE users SET telegram_id = NULL WHERE id = 1`);
-      return res.json({ success: true });
-    } catch (err) {
-      return handleApiError(req, res, err, "Gagal memutuskan Telegram");
-    }
-  },
-);
 
 app.get("/api/dashboard/summary", async (req, res) => {
   try {
+    const [transactionCountResult] = await db.query(
+      `SELECT COUNT(*) as total FROM transactions WHERE user_id = 1`,
+    );
     const [incomeResult] = await db.query(
       `SELECT SUM(amount) as total FROM transactions WHERE user_id = 1 AND type = 'income'`,
     );
@@ -1285,6 +994,7 @@ app.get("/api/dashboard/summary", async (req, res) => {
 
     // Response yang Jujur & Akurat (WAJIB SINKRON)
     res.json({
+      transactions_count: Number(transactionCountResult[0]?.total) || 0,
       income,
       expense,
       net_cash_flow,
@@ -1297,7 +1007,7 @@ app.get("/api/dashboard/summary", async (req, res) => {
       net_worth,
     });
   } catch (err) {
-    return handleApiError(req, res, err, "Database error");
+    return res.status(500).json({ error: err.message, stack: err.stack });
   }
 });
 
@@ -1324,7 +1034,7 @@ app.get("/api/wallets", async (req, res) => {
     );
     res.json(rows);
   } catch (err) {
-    return handleApiError(req, res, err, "Database error");
+    return res.status(500).json({ error: err.message, stack: err.stack });
   }
 });
 
@@ -1381,7 +1091,7 @@ app.post(
 
       res.json({ success: true });
     } catch (err) {
-      return handleApiError(req, res, err, "Database error");
+      return res.status(500).json({ error: err.message, stack: err.stack });
     }
   },
 );
@@ -1396,6 +1106,7 @@ app.get("/api/transactions", async (req, res) => {
       end_date,
       limit = 50,
     } = req.query;
+    const safeLimit = Math.min(Math.max(parseInt(limit, 10) || 50, 1), 500);
     let query = `SELECT t.id, t.wallet_id, t.type, t.amount, t.category, t.description, t.transaction_date as date, w.name as wallet_name 
                  FROM transactions t
                  LEFT JOIN wallets w ON t.wallet_id = w.id
@@ -1420,12 +1131,12 @@ app.get("/api/transactions", async (req, res) => {
     }
 
     query += ` ORDER BY t.transaction_date DESC, t.id DESC LIMIT ?`;
-    params.push(parseInt(limit));
+    params.push(safeLimit);
 
     const [rows] = await db.query(query, params);
     res.json(rows);
   } catch (err) {
-    return handleApiError(req, res, err, "Database error");
+    return res.status(500).json({ error: err.message, stack: err.stack });
   }
 });
 
@@ -1501,7 +1212,7 @@ app.post(
       res.json({ success: true, id: result.insertId });
     } catch (err) {
       await connection.rollback();
-      return handleApiError(req, res, err, "Database error");
+      return res.status(500).json({ error: err.message, stack: err.stack });
     } finally {
       connection.release();
     }
@@ -1549,7 +1260,7 @@ app.delete(
       }
     } catch (err) {
       await connection.rollback();
-      return handleApiError(req, res, err, "Database error");
+      return res.status(500).json({ error: err.message, stack: err.stack });
     } finally {
       connection.release();
     }
@@ -1656,7 +1367,7 @@ app.put(
       res.json({ success: true });
     } catch (err) {
       await connection.rollback();
-      return handleApiError(req, res, err, "Database error");
+      return res.status(500).json({ error: err.message, stack: err.stack });
     } finally {
       connection.release();
     }
@@ -1675,7 +1386,7 @@ app.get("/api/trends", async (req, res) => {
     );
     res.json(rows);
   } catch (err) {
-    return handleApiError(req, res, err, "Database error");
+    return res.status(500).json({ error: err.message, stack: err.stack });
   }
 });
 
@@ -1705,7 +1416,7 @@ app.get("/api/categories/:type", async (req, res) => {
     );
     res.json(rows);
   } catch (err) {
-    return handleApiError(req, res, err, "Database error");
+    return res.status(500).json({ error: err.message, stack: err.stack });
   }
 });
 
@@ -1916,7 +1627,7 @@ app.get("/api/reports/overview", async (req, res) => {
       },
     });
   } catch (err) {
-    return handleApiError(req, res, err, "Database error");
+    return res.status(500).json({ error: err.message, stack: err.stack });
   }
 });
 
@@ -1975,23 +1686,30 @@ app.get("/api/debts", async (req, res) => {
        FROM debts d
        LEFT JOIN wallets w ON w.id = d.wallet_id
        WHERE d.user_id = 1
+         AND NOT (d.status = 'paid' AND d.updated_at < DATE_SUB(NOW(), INTERVAL 7 DAY))
        ORDER BY d.created_at DESC, d.id DESC`,
     );
 
     res.json(rows.map(normalizeDebtRow));
   } catch (err) {
-    return handleApiError(req, res, err, "Database error");
+    return res.status(500).json({ error: err.message, stack: err.stack });
   }
 });
 
 app.get("/api/debts/installments", async (req, res) => {
   try {
+    const limit = Math.min(
+      Math.max(parseInt(req.query.limit, 10) || 5, 1),
+      100,
+    );
     const [rows] = await db.query(
       `SELECT di.id, di.debt_id, d.name AS debt_name, di.amount, di.paid_at as date, di.notes
        FROM debt_installments di
        INNER JOIN debts d ON d.id = di.debt_id
        WHERE di.user_id = 1
-       ORDER BY di.paid_at DESC, di.id DESC`,
+       ORDER BY di.paid_at DESC, di.id DESC
+       LIMIT ?`,
+      [limit],
     );
 
     res.json(
@@ -2005,9 +1723,101 @@ app.get("/api/debts/installments", async (req, res) => {
       })),
     );
   } catch (err) {
-    return handleApiError(req, res, err, "Database error");
+    return res.status(500).json({ error: err.message, stack: err.stack });
   }
 });
+
+app.post(
+  "/api/debts/:id/installments",
+  strictLimiter,
+  param("id").isInt({ min: 1 }).withMessage("ID hutang tidak valid"),
+  body("amount").isFloat({ min: 0.01 }).withMessage("Jumlah bayar harus lebih dari 0"),
+  body("walletId").optional({ checkFalsy: true }).isInt({ min: 1 }).withMessage("Wallet ID tidak valid"),
+  body("notes").optional().trim().isLength({ max: 255 }),
+  validateRequest,
+  async (req, res) => {
+    const connection = await db.getConnection();
+    try {
+      const debtId = Number(req.params.id);
+      const amount = Number(req.body.amount);
+      const walletId = req.body.walletId ? Number(req.body.walletId) : null;
+      const notes = req.body.notes || "";
+      const txDate = toDateOnly(new Date());
+
+      await connection.beginTransaction();
+
+      // 1. Get Debt Info
+      const [debtRows] = await connection.query(
+        `SELECT * FROM debts WHERE id = ? AND user_id = 1 LIMIT 1`,
+        [debtId]
+      );
+
+      if (debtRows.length === 0) {
+        await connection.rollback();
+        return res.status(404).json({ error: "Hutang tidak ditemukan" });
+      }
+
+      const debt = debtRows[0];
+
+      // 2. Insert Installment Record
+      await connection.query(
+        `INSERT INTO debt_installments (debt_id, user_id, amount, paid_at, notes) VALUES (?, 1, ?, ?, ?)`,
+        [debtId, amount, txDate, notes]
+      );
+
+      // 3. Update Debt table
+      const newPaidAmount = Number(debt.paid_amount || 0) + amount;
+      const newRemaining = Math.max(0, Number(debt.remaining_amount || 0) - amount);
+      const newElapsed = Number(debt.elapsed_months || 0) + 1;
+      const newStatus = newRemaining <= 0 ? "paid" : "active";
+
+      await connection.query(
+        `UPDATE debts SET paid_amount = ?, remaining_amount = ?, elapsed_months = ?, status = ? WHERE id = ?`,
+        [newPaidAmount, newRemaining, newElapsed, newStatus, debtId]
+      );
+
+      // 4. Handle Wallet Deduction if walletId is provided
+      if (walletId) {
+        const [walletRows] = await connection.query(
+          `SELECT id FROM wallets WHERE id = ? AND user_id = 1 LIMIT 1`,
+          [walletId]
+        );
+
+        if (walletRows.length === 0) {
+          await connection.rollback();
+          return res.status(400).json({ error: "Dompet tidak ditemukan" });
+        }
+
+        // Insert Transaction Expense
+        await connection.query(
+          `INSERT INTO transactions (user_id, wallet_id, type, amount, category, description, transaction_date, debt_id)
+           VALUES (1, ?, 'expense', ?, 'Cicilan Hutang', ?, ?, ?)`,
+          [
+            walletId,
+            amount,
+            `Pembayaran Cicilan: ${debt.name}`,
+            txDate,
+            debtId
+          ]
+        );
+
+        // Deduct Wallet Balance
+        await connection.query(
+          `UPDATE wallets SET balance = balance - ? WHERE id = ?`,
+          [amount, walletId]
+        );
+      }
+
+      await connection.commit();
+      res.json({ success: true });
+    } catch (err) {
+      await connection.rollback();
+      return res.status(500).json({ error: err.message, stack: err.stack });
+    } finally {
+      connection.release();
+    }
+  }
+);
 
 app.post(
   "/api/debts",
@@ -2021,17 +1831,17 @@ app.post(
   body("principal")
     .isFloat({ min: 100 })
     .withMessage("Pokok hutang minimal 100"),
-  body("tenorMonths").isInt({ min: 1 }).withMessage("Tenor harus positif"),
+  body("tenorMonths").isInt({ min: 0 }).withMessage("Tenor tidak boleh negatif"),
   body("annualInterestRate")
-    .optional()
+    .optional({ checkFalsy: true })
     .isFloat({ min: 0, max: 100 })
     .withMessage("Bunga antara 0-100%"),
   body("interestRate")
-    .optional()
+    .optional({ checkFalsy: true })
     .isFloat({ min: 0, max: 100 })
     .withMessage("Bunga antara 0-100%"),
   body("walletId")
-    .optional()
+    .optional({ checkFalsy: true })
     .isInt({ min: 1 })
     .withMessage("Wallet ID tidak valid"),
   body("notes")
@@ -2045,32 +1855,44 @@ app.post(
     try {
       const {
         name,
+        lenderName,
         type,
         debtType,
         principal,
+        dpAmount,
         annualInterestRate,
         interestRate,
+        interestType,
         tenorMonths,
         startDate,
+        dueDateDay,
         walletId,
+        autoDebit,
         notes,
         elapsedMonths = 0,
       } = req.body;
 
       const cleanName = String(name || "").trim();
+      const cleanLender = lenderName ? String(lenderName).trim() : null;
       const debtTypeValue = String(debtType || type || "other");
       const principalValue = Number(principal);
+      const dpValue = Number(dpAmount) || 0;
       const interestRateValue = Number(interestRate ?? annualInterestRate ?? 0);
+      const interestTypeValue = interestType || 'fixed';
       const tenorMonthsValue = Number(tenorMonths);
       const elapsedMonthsValue = Number(elapsedMonths || 0);
       const startDateValue = startDate
         ? toDateOnly(startDate)
         : toDateOnly(new Date());
+      const dueDateDayValue = dueDateDay ? Number(dueDateDay) : null;
       const walletIdValue = walletId ? Number(walletId) : null;
+      const autoDebitValue = !!autoDebit;
 
       const snapshot = calculateDebtSnapshot(
         principalValue,
+        dpValue,
         interestRateValue,
+        interestTypeValue,
         tenorMonthsValue,
         elapsedMonthsValue,
       );
@@ -2091,15 +1913,18 @@ app.post(
 
       const [insertResult] = await connection.query(
         `INSERT INTO debts (
-          user_id, name, type, principal, annual_interest_rate, tenor_months,
+          user_id, name, lender_name, type, principal, dp_amount, annual_interest_rate, interest_type, tenor_months,
           monthly_payment, paid_amount, remaining_amount, elapsed_months, status,
-          start_date, wallet_id, notes
-        ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          start_date, due_date_day, wallet_id, auto_debit, notes
+        ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           cleanName,
+          cleanLender,
           debtTypeValue,
           principalValue,
+          dpValue,
           interestRateValue,
+          interestTypeValue,
           tenorMonthsValue,
           snapshot.monthlyPayment,
           snapshot.paidAmount,
@@ -2107,7 +1932,9 @@ app.post(
           snapshot.paidMonths,
           snapshot.status,
           startDateValue,
+          dueDateDayValue,
           walletIdValue,
+          autoDebitValue,
           notes ? String(notes).trim() : null,
         ],
       );
@@ -2157,7 +1984,7 @@ app.post(
       });
     } catch (err) {
       await connection.rollback();
-      return handleApiError(req, res, err, "Database error");
+      return res.status(500).json({ error: err.message, stack: err.stack });
     } finally {
       connection.release();
     }
@@ -2194,7 +2021,7 @@ app.delete(
       res.json({ success: true });
     } catch (err) {
       await connection.rollback();
-      return handleApiError(req, res, err, "Database error");
+      return res.status(500).json({ error: err.message, stack: err.stack });
     } finally {
       connection.release();
     }
@@ -2249,7 +2076,7 @@ app.get("/api/assets", async (req, res) => {
 
     res.json(processedAssets);
   } catch (err) {
-    return handleApiError(req, res, err, "Database error");
+    return res.status(500).json({ error: err.message, stack: err.stack });
   }
 });
 
@@ -2397,7 +2224,7 @@ app.post(
       res.json({ success: true, id: assetId });
     } catch (err) {
       await connection.rollback();
-      return handleApiError(req, res, err, "Database error");
+      return res.status(500).json({ error: err.message, stack: err.stack });
     } finally {
       connection.release();
     }
@@ -2461,7 +2288,67 @@ app.post(
       res.json({ success: true });
     } catch (err) {
       await connection.rollback();
-      return handleApiError(req, res, err, "Database error");
+      return res.status(500).json({ error: err.message, stack: err.stack });
+    } finally {
+      connection.release();
+    }
+  },
+);
+
+app.post(
+  "/api/assets/withdraw",
+  strictLimiter,
+  body("asset_id").isInt({ min: 1 }).withMessage("Asset ID harus angka positif"),
+  body("wallet_id").isInt({ min: 1 }).withMessage("Wallet ID harus angka positif"),
+  body("withdrawn_amount").isFloat({ min: 0.01 }).withMessage("Jumlah ditarik harus angka positif"),
+  body("withdrawn_quantity").optional({ checkFalsy: true }).isFloat({ min: 0 }).withMessage("Kuantitas ditarik harus angka positif"),
+  body("transaction_date").optional({ checkFalsy: true }).isISO8601().withMessage("Format tanggal tidak valid"),
+  validateRequest,
+  async (req, res) => {
+    const connection = await db.getConnection();
+    try {
+      const { asset_id, wallet_id, withdrawn_amount, withdrawn_quantity, transaction_date, description } = req.body;
+      const finalDate = transaction_date || new Date().toISOString().split("T")[0];
+      const amountNum = Number(withdrawn_amount);
+      const qtyNum = withdrawn_quantity ? Number(withdrawn_quantity) : null;
+
+      await connection.beginTransaction();
+
+      // Get asset details
+      const [assetRows] = await connection.query(`SELECT * FROM assets WHERE id = ? AND user_id = 1`, [asset_id]);
+      if (assetRows.length === 0) {
+        await connection.rollback();
+        return res.status(404).json({ error: "Asset tidak ditemukan" });
+      }
+      const asset = assetRows[0];
+
+      // 1. Insert Transaction (Tarik Modal)
+      await connection.query(
+        `INSERT INTO transactions (user_id, wallet_id, type, amount, category, description, transaction_date, asset_id) 
+       VALUES (1, ?, 'income', ?, 'Penjualan Aset', ?, ?, ?)`,
+        [wallet_id, amountNum, description || `Tarik modal dari ${asset.name}`, finalDate, asset_id]
+      );
+
+      // 2. Add Wallet Balance
+      await connection.query(
+        `UPDATE wallets SET balance = balance + ? WHERE id = ?`,
+        [amountNum, wallet_id]
+      );
+
+      // 3. Deduct Asset Value/Quantity
+      if (asset.type === 'market' && qtyNum !== null) {
+        const newQty = Math.max(0, Number(asset.quantity) - qtyNum);
+        await connection.query(`UPDATE assets SET quantity = ? WHERE id = ?`, [newQty, asset_id]);
+      } else {
+        const newValue = Math.max(0, Number(asset.total_value) - amountNum);
+        await connection.query(`UPDATE assets SET total_value = ? WHERE id = ?`, [newValue, asset_id]);
+      }
+
+      await connection.commit();
+      res.json({ success: true });
+    } catch (err) {
+      await connection.rollback();
+      return res.status(500).json({ error: err.message, stack: err.stack });
     } finally {
       connection.release();
     }
@@ -2527,29 +2414,116 @@ app.delete(
       res.json({ success: true });
     } catch (err) {
       await connection.rollback();
-      return handleApiError(req, res, err, "Database error");
+      return res.status(500).json({ error: err.message, stack: err.stack });
     } finally {
       connection.release();
     }
   },
 );
 
+// ==========================================
+// CHATBOT AI WEB ENDPOINT
+// ==========================================
+app.post("/api/chat", async (req, res) => {
+  try {
+    const { message } = req.body;
+    if (!message) {
+      return res.status(400).json({ error: "Pesan tidak boleh kosong" });
+    }
+
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      return res.status(500).json({ error: "GEMINI_API_KEY belum dikonfigurasi di server." });
+    }
+
+    const genAI = new GoogleGenerativeAI(apiKey);
+    const model = genAI.getGenerativeModel({ model: "gemini-flash-latest" });
+
+    const today = new Date().toISOString().split("T")[0];
+    const systemInstruction = `Kamu adalah asisten keuangan eksekutif. Ekstrak data transaksi keuangan dari teks. 
+Tanggal otomatis sistem hari ini: ${today}.
+Jika input sama sekali tidak mengandung informasi keuangan atau tidak relevan, JANGAN MENGARANG DATA. Kembalikan JSON persis seperti ini: {"error": "Input ini tidak mengandung informasi transaksi keuangan yang bisa saya catat."}
+
+Jika valid, kembalikan JSON MURNI TANPA MARKDOWN:
+{ 
+  "type": "expense" atau "income", 
+  "amount": angka (tanpa titik koma), 
+  "category": "Makanan/Transportasi/Belanja/Hiburan/Kesehatan/Listrik/Gaji/Lainnya", 
+  "wallet_name": "Nama dompet yang paling cocok", 
+  "date": "YYYY-MM-DD", 
+  "description": "ringkasan singkat" 
+}`;
+
+    const promptText = `Pesan Pengguna: "${message}"`;
+    const result = await model.generateContent([systemInstruction, promptText]);
+    const rawText = result.response.text();
+    
+    let parsedData;
+    try {
+      parsedData = JSON.parse(rawText.replace(/```json|```/g, "").trim());
+    } catch (e) {
+      return res.status(500).json({ error: "AI mengembalikan format yang tidak dikenali." });
+    }
+
+    if (parsedData.error) {
+      return res.json({ success: false, message: parsedData.error });
+    }
+
+    const userId = 1; // Default for now
+    
+    // Find or create wallet
+    let walletId = null;
+    let finalWalletName = parsedData.wallet_name || "Cash/Tunai";
+    
+    if (parsedData.wallet_name) {
+      const [walletRows] = await db.query(
+        "SELECT id, name FROM wallets WHERE user_id = ? AND name LIKE ? LIMIT 1",
+        [userId, `%${parsedData.wallet_name}%`]
+      );
+      if (walletRows.length > 0) {
+        walletId = walletRows[0].id;
+        finalWalletName = walletRows[0].name;
+      }
+    }
+    
+    if (!walletId) {
+      const [newWallet] = await db.query(
+        "INSERT INTO wallets (user_id, name, balance, is_active) VALUES (?, ?, 0, 1)",
+        [userId, finalWalletName]
+      );
+      walletId = newWallet.insertId;
+    }
+
+    const amount = Number(parsedData.amount || 0);
+    
+    // Insert transaction
+    await db.query(
+      `INSERT INTO transactions (user_id, wallet_id, type, amount, category, description, transaction_date) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [userId, walletId, parsedData.type, amount, parsedData.category, parsedData.description, parsedData.date]
+    );
+    
+    // Update wallet balance
+    await db.query(
+      parsedData.type === "expense"
+        ? "UPDATE wallets SET balance = balance - ? WHERE id = ?"
+        : "UPDATE wallets SET balance = balance + ? WHERE id = ?",
+      [amount, walletId]
+    );
+
+    const emoji = parsedData.type === "expense" ? "🔴" : "🟢";
+    const typeLabel = parsedData.type === "expense" ? "Pengeluaran" : "Pemasukan";
+    
+    return res.json({
+      success: true,
+      message: `✅ Berhasil dicatat!\n\n${emoji} **${typeLabel}**\n📝 ${parsedData.description}\n💰 Rp ${amount.toLocaleString("id-ID")}\n💳 ${finalWalletName}\n📅 ${parsedData.date}`
+    });
+
+  } catch (error) {
+    console.error("Chat API Error:", error);
+    res.status(500).json({ error: "Terjadi kesalahan internal server." });
+  }
+});
+
 app.listen(port, () => {
   console.log(`🚀 Server running on http://localhost:${port}`);
-
-  // Kick off scheduler: initial run and then every hour.
-  setTimeout(() => {
-    runReminderJob("startup").catch((err) => {
-      console.error("[reminder] startup job failed:", err.message);
-    });
-  }, 1000);
-
-  setInterval(
-    () => {
-      runReminderJob("interval").catch((err) => {
-        console.error("[reminder] interval job failed:", err.message);
-      });
-    },
-    60 * 60 * 1000,
-  );
 });

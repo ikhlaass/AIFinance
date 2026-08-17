@@ -31,7 +31,7 @@ const StatCard = ({ title, value, type, trend, color }) => {
               : color === "rose"
                 ? "bg-rose-500/10 text-rose-500"
                 : color === "blue"
-                  ? "bg-blue-500/10 text-blue-500"
+                  ? "bg-brand/10 text-brand"
                   : "bg-gray-500/10 text-gray-500",
           )}
         >

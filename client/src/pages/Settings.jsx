@@ -12,6 +12,7 @@ import {
   ExternalLink,
   X,
   Zap,
+  Database,
 } from "lucide-react";
 import AIAssignmentPanel from "../components/AIAssignmentPanel";
 
@@ -143,38 +144,6 @@ const Settings = () => {
     }
   };
 
-  const sendTelegramTest = async () => {
-    try {
-      setIsBusy(true);
-      const res = await fetch("/api/settings/telegram/test", {
-        method: "POST",
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Gagal kirim test Telegram");
-      showNotice("Pesan test Telegram berhasil dikirim");
-    } catch (err) {
-      showNotice(err.message, "error");
-    } finally {
-      setIsBusy(false);
-    }
-  };
-
-  const disconnectTelegram = async () => {
-    try {
-      setIsBusy(true);
-      const res = await fetch("/api/settings/telegram/disconnect", {
-        method: "POST",
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Gagal memutuskan Telegram");
-      showNotice("Telegram diputuskan");
-      await fetchOverview();
-    } catch (err) {
-      showNotice(err.message, "error");
-    } finally {
-      setIsBusy(false);
-    }
-  };
 
   const downloadTemplate = () => {
     const csv =
@@ -190,14 +159,49 @@ const Settings = () => {
 
   const TABS = [
     { id: "wallet", label: "Dompet", icon: Wallet },
-    { id: "import", label: "Import", icon: Upload },
-    { id: "telegram", label: "Telegram", icon: Send },
+    { id: "import", label: "Manajemen Data", icon: Database },
     { id: "ai-assign", label: "AI Assignment", icon: Zap },
     { id: "account", label: "Akun", icon: User },
   ];
 
+  const totalBalance = wallets.reduce(
+    (sum, w) => sum + Number(w.balance || 0),
+    0,
+  );
+
   return (
     <div className="max-w-[1600px] mx-auto space-y-8 pb-20 animate-in fade-in duration-700">
+      {/* Profile hero */}
+      <section className="relative overflow-hidden rounded-[1.75rem] brand-gradient p-7 md:p-9 text-white shadow-[0_24px_60px_-20px_rgba(79,70,229,0.7)]">
+        <div className="absolute -top-16 -right-10 w-64 h-64 rounded-full bg-white/15 blur-3xl animate-float-slow" />
+        <div className="relative z-10 flex flex-col md:flex-row items-center md:items-end justify-between gap-6">
+          <div className="flex items-center gap-4">
+            <div className="w-16 h-16 rounded-2xl bg-white/15 backdrop-blur border border-white/20 flex items-center justify-center text-2xl font-black shrink-0">
+              {(overview.user.name || "U").charAt(0).toUpperCase()}
+            </div>
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-[0.24em] text-white/70">
+                Akun
+              </p>
+              <h2 className="text-2xl md:text-3xl font-black tracking-tight">
+                {overview.user.name || "User"}
+              </h2>
+              <p className="text-xs font-medium text-white/70 mt-0.5">
+                {overview.user.email || "-"}
+              </p>
+            </div>
+          </div>
+          <div className="text-center md:text-right">
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/60">
+              Total Saldo • {wallets.length} Dompet
+            </p>
+            <p className="mt-1 text-2xl md:text-3xl font-black tabular-nums">
+              {toRp(totalBalance)}
+            </p>
+          </div>
+        </div>
+      </section>
+
       {notice && (
         <div
           className={`rounded-2xl border px-4 py-3 text-sm font-bold flex items-center gap-2 ${
@@ -225,8 +229,8 @@ const Settings = () => {
               onClick={() => setActiveTab(tab.id)}
               className={`flex-shrink-0 whitespace-nowrap inline-flex items-center gap-2 px-5 py-3 rounded-xl font-semibold text-sm transition-all ${
                 isActive
-                  ? "bg-primary text-white shadow-lg shadow-primary/30"
-                  : "bg-card border border-card-border text-text-muted hover:text-text-main hover:border-primary/40"
+                  ? "brand-gradient text-white shadow-[0_10px_28px_-8px_rgba(79,70,229,0.65)]"
+                  : "bg-card border border-card-border text-text-muted hover:text-text-main hover:border-brand/40"
               }`}
             >
               <Icon size={18} />
@@ -259,7 +263,7 @@ const Settings = () => {
             {wallets.map((wallet) => (
               <article
                 key={wallet.id}
-                className="bg-card border border-card-border rounded-[1.75rem] px-5 py-4 shadow-[0_8px_22px_rgba(15,23,42,0.08)] hover:shadow-[0_12px_28px_rgba(15,23,42,0.10)] hover:border-primary/40 transition-all flex items-start justify-between gap-3"
+                className="surface-card px-5 py-4 hover:border-primary/40 flex items-start justify-between gap-3"
               >
                 <div className="min-w-0">
                   <p className="text-[10px] font-black uppercase tracking-[0.14em] text-text-muted">
@@ -300,7 +304,7 @@ const Settings = () => {
             </p>
           </div>
 
-          <div className="bg-card border border-card-border rounded-[1.75rem] md:rounded-[2rem] p-6 md:p-8 shadow-[0_10px_28px_rgba(15,23,42,0.08)]">
+          <div className="surface-card-lg p-6 md:p-8">
             <ol className="space-y-3 mb-6">
               {[
                 "Download template CSV terlebih dahulu.",
@@ -336,81 +340,7 @@ const Settings = () => {
         </section>
       )}
 
-      {activeTab === "telegram" && (
-        <section className="space-y-6">
-          <div>
-            <h2 className="text-sm font-bold text-text-main uppercase tracking-widest">
-              Integrasi Telegram
-            </h2>
-            <p className="text-xs text-text-muted mt-1">
-              Hubungkan bot Telegram untuk input AI otomatis
-            </p>
-          </div>
 
-          <div className="bg-card border border-card-border rounded-[1.75rem] md:rounded-[2rem] p-6 md:p-8 shadow-[0_10px_28px_rgba(15,23,42,0.08)]">
-            <div className="flex items-center justify-between mb-6">
-              <div>
-                <p className="text-[10px] font-black uppercase tracking-[0.14em] text-text-muted">
-                  Status Koneksi
-                </p>
-                <p className="mt-2 font-semibold text-text-main">
-                  {overview.telegram.connected
-                    ? `Terhubung (${overview.telegram.chatIdMasked})`
-                    : "Belum terhubung"}
-                </p>
-              </div>
-              <div
-                className={`px-4 py-2 rounded-lg text-xs font-bold ${
-                  overview.telegram.connected
-                    ? "bg-emerald-500/10 text-emerald-500"
-                    : "bg-slate-500/10 text-slate-500"
-                }`}
-              >
-                {overview.telegram.connected ? "✓ Aktif" : "○ Offline"}
-              </div>
-            </div>
-
-            <div className="h-px bg-card-border mb-6" />
-
-            <div className="flex flex-col sm:flex-row gap-3">
-              {overview.telegram.botLink ? (
-                <a
-                  href={overview.telegram.botLink}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-bold transition-all text-sm inline-flex items-center justify-center gap-2"
-                >
-                  <ExternalLink size={16} /> Hubungkan Telegram
-                </a>
-              ) : (
-                <button
-                  type="button"
-                  disabled
-                  className="px-5 py-2.5 rounded-xl border border-card-border text-text-muted font-bold text-sm"
-                >
-                  Konfigurasi Bot Diperlukan
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={sendTelegramTest}
-                disabled={isBusy}
-                className="px-5 py-2.5 rounded-xl border border-card-border font-bold hover:bg-body/40 transition-all text-sm disabled:opacity-50"
-              >
-                Kirim Test
-              </button>
-              <button
-                type="button"
-                onClick={disconnectTelegram}
-                disabled={isBusy || !overview.telegram.connected}
-                className="px-5 py-2.5 rounded-xl border border-rose-500/40 text-rose-500 font-bold hover:bg-rose-500/10 transition-all text-sm disabled:opacity-50"
-              >
-                Putuskan
-              </button>
-            </div>
-          </div>
-        </section>
-      )}
 
       {activeTab === "account" && (
         <section className="space-y-6">
@@ -424,7 +354,7 @@ const Settings = () => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="bg-card border border-card-border rounded-[1.75rem] p-6 shadow-[0_10px_28px_rgba(15,23,42,0.08)]">
+            <div className="surface-card p-6">
               <p className="text-[10px] font-black uppercase tracking-[0.14em] text-text-muted mb-4">
                 Informasi Akun
               </p>
@@ -446,7 +376,7 @@ const Settings = () => {
               </div>
             </div>
 
-            <div className="bg-card border border-card-border rounded-[1.75rem] p-6 shadow-[0_10px_28px_rgba(15,23,42,0.08)] flex flex-col justify-between">
+            <div className="surface-card p-6 flex flex-col justify-between">
               <div>
                 <label className="text-[10px] font-black uppercase tracking-[0.14em] text-text-muted block mb-3">
                   Ubah Nama Lengkap
