@@ -27,19 +27,19 @@ const debtCategories = [
 ];
 
 const DebtStatCard = ({ label, value, icon: Icon, tone, subValue }) => (
-  <div className="h-full surface-card px-5 py-5 md:px-6 md:py-6 border border-card-border hover:border-brand/30 transition-all">
-    <div className="flex h-full flex-col gap-4">
-      <div className={`shrink-0 w-11 h-11 rounded-2xl flex items-center justify-center ${tone}`}>
-        <Icon size={20} />
+  <div className="h-full surface-card px-4 py-4 md:px-6 md:py-6 border border-card-border hover:border-brand/30 transition-all">
+    <div className="flex h-full flex-col gap-3 md:gap-4">
+      <div className={`shrink-0 w-10 h-10 md:w-11 md:h-11 rounded-2xl flex items-center justify-center ${tone}`}>
+        <Icon size={18} className="md:w-5 md:h-5" />
       </div>
-      <div className="flex-1">
-        <p className="text-[10px] md:text-[11px] uppercase tracking-[0.22em] text-text-muted font-black">
+      <div className="flex-1 min-w-0">
+        <p className="text-[10px] md:text-[11px] uppercase tracking-[0.22em] text-text-muted font-black truncate">
           {label}
         </p>
-        <h3 className="mt-2 text-[1.45rem] sm:text-[1.6rem] md:text-[1.8rem] font-black text-text-main tracking-[-0.04em] leading-tight break-words max-w-full">
+        <h3 className="mt-1.5 md:mt-2 text-xl sm:text-2xl md:text-[1.8rem] font-black text-text-main tracking-tight leading-tight whitespace-nowrap truncate tabular-nums" title={value}>
           {value}
         </h3>
-        {subValue && <p className="mt-1 text-xs text-text-muted font-medium">{subValue}</p>}
+        {subValue && <p className="mt-1 text-xs text-text-muted font-medium truncate">{subValue}</p>}
       </div>
     </div>
   </div>
@@ -394,129 +394,127 @@ const Debts = () => {
       {/* ADD DEBT MODAL (Progressive Disclosure) */}
       <AnimatePresence>
         {isModalOpen && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6">
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-3.5 sm:p-4">
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
               className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setIsModalOpen(false)} />
             
             <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="relative w-full max-w-xl bg-card border border-card-border rounded-[2rem] shadow-2xl flex flex-col max-h-[90vh] overflow-hidden">
+              className="relative w-full max-w-md sm:max-w-lg bg-card border border-card-border rounded-2xl sm:rounded-3xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden">
               
               {/* Header */}
-              <div className="flex items-center justify-between p-6 md:p-8 border-b border-card-border bg-body/30">
+              <div className="flex items-center justify-between px-4 py-3 sm:px-6 sm:py-4 md:py-5 border-b border-card-border bg-body/30 shrink-0">
                 <div>
-                  <h3 className="text-2xl font-black text-text-main tracking-tight">Tambah Hutang</h3>
-                  <p className="text-sm text-text-muted font-medium mt-1">Langkah {step} dari 3</p>
+                  <h3 className="text-base sm:text-xl font-black text-text-main tracking-tight">Tambah Hutang</h3>
+                  <p className="text-[10px] sm:text-xs text-text-muted font-bold uppercase tracking-wider">Langkah {step} dari 3</p>
                 </div>
-                <button onClick={() => setIsModalOpen(false)} className="w-10 h-10 rounded-full bg-card-border/50 flex items-center justify-center text-text-muted hover:text-text-main transition-colors">
-                  <X size={20} />
+                <button onClick={() => setIsModalOpen(false)} className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl bg-card-border/50 flex items-center justify-center text-text-muted hover:text-rose-500 hover:bg-rose-500/10 transition-colors">
+                  <X size={16} />
                 </button>
               </div>
 
               {/* Progress Bar */}
-              <div className="h-1 w-full bg-card-border"><div className="h-full bg-[#5B4CF7] transition-all duration-300" style={{ width: `${(step/3)*100}%` }} /></div>
+              <div className="h-1 w-full bg-card-border shrink-0"><div className="h-full bg-[#5B4CF7] transition-all duration-300" style={{ width: `${(step/3)*100}%` }} /></div>
 
               {/* Form Body */}
-              <div className="p-6 md:p-8 overflow-y-auto custom-scrollbar flex-1">
-                {submitError && <div className="mb-4 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm font-medium text-rose-600">{submitError}</div>}
+              <div className="p-3.5 sm:p-6 md:p-7 overflow-y-auto custom-scrollbar flex-1">
+                {submitError && <div className="mb-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-600">{submitError}</div>}
 
                 {/* STEP 1: Basic Info */}
                 {step === 1 && (
-                  <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-5">
+                  <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-3 sm:space-y-4">
                     <div>
-                      <label className="text-xs font-bold text-text-muted uppercase tracking-wider mb-3 block">Jenis Hutang</label>
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      <label className="text-[10px] sm:text-xs font-bold text-text-muted uppercase tracking-wider mb-1.5 block">Jenis Hutang</label>
+                      <div className="grid grid-cols-4 gap-1.5 sm:gap-2.5">
                         {debtCategories.map(cat => {
                           const Icon = cat.icon;
                           const isActive = form.debtType === cat.id;
                           return (
                             <button key={cat.id} onClick={() => updateForm('debtType', cat.id)} type="button"
-                              className={`flex flex-col items-center p-3 rounded-xl border transition-all ${isActive ? 'bg-[#5B4CF7]/10 border-[#5B4CF7]' : 'bg-body/50 border-card-border hover:border-text-muted/30'}`}>
-                              <Icon size={24} className={isActive ? 'text-[#5B4CF7]' : 'text-text-muted'} />
-                              <span className={`text-[10px] font-bold mt-2 text-center ${isActive ? 'text-[#5B4CF7]' : 'text-text-muted'}`}>{cat.label}</span>
+                              className={`flex flex-col items-center p-2 sm:p-3 rounded-xl sm:rounded-2xl border transition-all ${isActive ? 'bg-[#5B4CF7]/10 border-[#5B4CF7]' : 'bg-body/50 border-card-border hover:border-text-muted/30'}`}>
+                              <Icon size={18} className={isActive ? 'text-[#5B4CF7]' : 'text-text-muted'} />
+                              <span className={`text-[9px] sm:text-xs font-bold mt-1 text-center truncate w-full ${isActive ? 'text-[#5B4CF7]' : 'text-text-muted'}`}>{cat.label}</span>
                             </button>
                           );
                         })}
                       </div>
                     </div>
                     <div>
-                      <label className="text-xs font-bold text-text-muted uppercase tracking-wider mb-2 block">Nama Hutang *</label>
-                      <input value={form.name} onChange={e => updateForm('name', e.target.value)} placeholder="Contoh: KPR Rumah Bintaro, Kartu Kredit BCA"
-                        className="w-full bg-body border border-card-border rounded-xl px-4 py-3.5 outline-none focus:border-[#5B4CF7] text-text-main font-semibold placeholder:text-text-muted/50" />
+                      <label className="text-[10px] sm:text-xs font-bold text-text-muted uppercase tracking-wider mb-1 sm:mb-1.5 block">Nama Hutang *</label>
+                      <input value={form.name} onChange={e => updateForm('name', e.target.value)} placeholder="Contoh: KPR Rumah, Kartu Kredit BCA"
+                        className="w-full bg-body border border-card-border rounded-xl sm:rounded-2xl px-3 sm:px-4 py-2 sm:py-3 outline-none focus:border-[#5B4CF7] text-text-main font-semibold placeholder:text-text-muted/50 text-xs sm:text-sm" />
                     </div>
                     <div>
-                      <label className="text-xs font-bold text-text-muted uppercase tracking-wider mb-2 block">Pemberi Pinjaman (Bank/Institusi)</label>
+                      <label className="text-[10px] sm:text-xs font-bold text-text-muted uppercase tracking-wider mb-1 sm:mb-1.5 block">Pemberi Pinjaman (Bank/Institusi)</label>
                       <input value={form.lenderName} onChange={e => updateForm('lenderName', e.target.value)} placeholder="Contoh: Bank Mandiri, Shopee, Budi"
-                        className="w-full bg-body border border-card-border rounded-xl px-4 py-3.5 outline-none focus:border-[#5B4CF7] text-text-main font-semibold placeholder:text-text-muted/50" />
+                        className="w-full bg-body border border-card-border rounded-xl sm:rounded-2xl px-3 sm:px-4 py-2 sm:py-3 outline-none focus:border-[#5B4CF7] text-text-main font-semibold placeholder:text-text-muted/50 text-xs sm:text-sm" />
                     </div>
                   </motion.div>
                 )}
 
                 {/* STEP 2: Numbers */}
                 {step === 2 && (
-                  <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-5">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div>
-                        <label className="text-xs font-bold text-text-muted uppercase tracking-wider mb-2 block">Total Pinjaman / Harga Barang *</label>
-                        <div className="relative">
-                          <span className="absolute left-4 top-3.5 font-bold text-text-muted">Rp</span>
-                          <input type="number" value={form.principal} onChange={e => updateForm('principal', e.target.value)} placeholder="0"
-                            className="w-full bg-body border border-card-border rounded-xl pl-10 pr-4 py-3.5 outline-none focus:border-[#5B4CF7] text-text-main font-black" />
-                        </div>
+                  <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-3 sm:space-y-4">
+                    <div>
+                      <label className="text-[10px] sm:text-xs font-bold text-text-muted uppercase tracking-wider mb-1 sm:mb-1.5 block">Total Pinjaman *</label>
+                      <div className="relative">
+                        <span className="absolute left-3 sm:left-3.5 top-1/2 -translate-y-1/2 font-bold text-text-muted text-xs sm:text-sm">Rp</span>
+                        <input type="number" value={form.principal} onChange={e => updateForm('principal', e.target.value)} placeholder="0"
+                          className="w-full bg-body border border-card-border rounded-xl sm:rounded-2xl pl-8 sm:pl-10 pr-2 sm:pr-3 py-2 sm:py-2.5 outline-none focus:border-[#5B4CF7] text-text-main font-black text-xs sm:text-sm" />
                       </div>
-                      <div>
-                        <label className="text-xs font-bold text-text-muted uppercase tracking-wider mb-2 block">DP / Uang Muka (Opsional)</label>
-                        <div className="relative">
-                          <span className="absolute left-4 top-3.5 font-bold text-text-muted">Rp</span>
-                          <input type="number" value={form.dpAmount} onChange={e => updateForm('dpAmount', e.target.value)} placeholder="0"
-                            className="w-full bg-body border border-card-border rounded-xl pl-10 pr-4 py-3.5 outline-none focus:border-[#5B4CF7] text-text-main font-bold" />
-                        </div>
+                    </div>
+                    <div>
+                      <label className="text-[10px] sm:text-xs font-bold text-text-muted uppercase tracking-wider mb-1 sm:mb-1.5 block">DP / Uang Muka</label>
+                      <div className="relative">
+                        <span className="absolute left-3 sm:left-3.5 top-1/2 -translate-y-1/2 font-bold text-text-muted text-xs sm:text-sm">Rp</span>
+                        <input type="number" value={form.dpAmount} onChange={e => updateForm('dpAmount', e.target.value)} placeholder="0"
+                          className="w-full bg-body border border-card-border rounded-xl sm:rounded-2xl pl-8 sm:pl-10 pr-2 sm:pr-3 py-2 sm:py-2.5 outline-none focus:border-[#5B4CF7] text-text-main font-bold text-xs sm:text-sm" />
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div className="grid grid-cols-3 gap-1.5 sm:gap-3">
                       <div>
-                        <label className="text-xs font-bold text-text-muted uppercase tracking-wider mb-2 block">Bunga % / Thn</label>
+                        <label className="text-[10px] sm:text-xs font-bold text-text-muted uppercase tracking-wider mb-1 sm:mb-1.5 block">Bunga %/Th</label>
                         <input type="number" step="0.1" value={form.interestRate} onChange={e => updateForm('interestRate', e.target.value)} placeholder="0"
-                          className="w-full bg-body border border-card-border rounded-xl px-4 py-3.5 outline-none focus:border-[#5B4CF7] text-text-main font-bold" />
+                          className="w-full bg-body border border-card-border rounded-xl sm:rounded-2xl px-2 sm:px-3 py-2 sm:py-2.5 outline-none focus:border-[#5B4CF7] text-text-main font-bold text-xs sm:text-sm" />
                       </div>
                       <div>
-                        <label className="text-xs font-bold text-text-muted uppercase tracking-wider mb-2 block">Tipe Bunga</label>
+                        <label className="text-[10px] sm:text-xs font-bold text-text-muted uppercase tracking-wider mb-1 sm:mb-1.5 block">Tipe Bunga</label>
                         <select value={form.interestType} onChange={e => updateForm('interestType', e.target.value)}
-                          className="w-full bg-body border border-card-border rounded-xl px-4 py-3.5 outline-none focus:border-[#5B4CF7] text-text-main font-bold appearance-none">
-                          <option value="fixed">Flat/Fixed</option>
-                          <option value="annuity">Anuitas (KPR)</option>
+                          className="w-full bg-body border border-card-border rounded-xl sm:rounded-2xl px-2 sm:px-3 py-2 sm:py-2.5 outline-none focus:border-[#5B4CF7] text-text-main font-bold appearance-none text-xs sm:text-sm">
+                          <option value="fixed">Fixed</option>
+                          <option value="annuity">Anuitas</option>
                           <option value="effective">Efektif</option>
                         </select>
                       </div>
                       <div>
-                        <label className="text-xs font-bold text-text-muted uppercase tracking-wider mb-2 block">Tenor (Bulan)</label>
+                        <label className="text-[10px] sm:text-xs font-bold text-text-muted uppercase tracking-wider mb-1 sm:mb-1.5 block">Tenor (Bln)</label>
                         <input type="number" value={form.tenorMonths} onChange={e => updateForm('tenorMonths', e.target.value)} placeholder="12"
-                          className="w-full bg-body border border-card-border rounded-xl px-4 py-3.5 outline-none focus:border-[#5B4CF7] text-text-main font-bold" />
+                          className="w-full bg-body border border-card-border rounded-xl sm:rounded-2xl px-2 sm:px-3 py-2 sm:py-2.5 outline-none focus:border-[#5B4CF7] text-text-main font-bold text-xs sm:text-sm" />
                       </div>
                     </div>
 
                     {/* LIVE SMART CALCULATION */}
-                    <div className="bg-[#5B4CF7]/5 border border-[#5B4CF7]/20 rounded-xl p-5 mt-2">
-                      <div className="flex items-center gap-2 mb-4">
-                        <Gauge size={16} className="text-[#5B4CF7]" />
-                        <h4 className="text-sm font-black text-[#5B4CF7] uppercase tracking-wider">Estimasi Cicilan</h4>
+                    <div className="bg-[#5B4CF7]/5 border border-[#5B4CF7]/20 rounded-xl sm:rounded-2xl p-3 sm:p-4">
+                      <div className="flex items-center gap-1.5 mb-2">
+                        <Gauge size={14} className="text-[#5B4CF7]" />
+                        <h4 className="text-[11px] sm:text-xs font-black text-[#5B4CF7] uppercase tracking-wider">Estimasi Cicilan</h4>
                       </div>
-                      <div className="grid grid-cols-2 gap-4">
+                      <div className="grid grid-cols-2 gap-2 sm:gap-3">
                         <div>
-                          <p className="text-xs text-text-muted mb-1">Pokok Hutang Bersih</p>
-                          <p className="text-base font-black text-text-main tabular-nums">{formatRp(liveCalc.loanAmount)}</p>
+                          <p className="text-[10px] sm:text-xs text-text-muted">Pokok Bersih</p>
+                          <p className="text-xs sm:text-sm font-black text-text-main tabular-nums">{formatRp(liveCalc.loanAmount)}</p>
                         </div>
                         <div>
-                          <p className="text-xs text-text-muted mb-1">Cicilan per Bulan</p>
-                          <p className="text-xl font-black text-[#5B4CF7] tabular-nums">{formatRp(liveCalc.monthly)}</p>
+                          <p className="text-[10px] sm:text-xs text-text-muted">Cicilan / Bln</p>
+                          <p className="text-sm sm:text-base font-black text-[#5B4CF7] tabular-nums">{formatRp(liveCalc.monthly)}</p>
                         </div>
                         <div>
-                          <p className="text-xs text-text-muted mb-1">Total Bunga ({form.tenorMonths} bln)</p>
-                          <p className="text-sm font-bold text-orange-500 tabular-nums">{formatRp(liveCalc.totalInterest)}</p>
+                          <p className="text-[10px] sm:text-xs text-text-muted">Total Bunga</p>
+                          <p className="text-xs sm:text-sm font-bold text-orange-500 tabular-nums">{formatRp(liveCalc.totalInterest)}</p>
                         </div>
                         <div>
-                          <p className="text-xs text-text-muted mb-1">Total Harus Dibayar</p>
-                          <p className="text-sm font-bold text-text-main tabular-nums">{formatRp(liveCalc.totalPayment)}</p>
+                          <p className="text-[10px] sm:text-xs text-text-muted">Total Bayar</p>
+                          <p className="text-xs sm:text-sm font-bold text-text-main tabular-nums">{formatRp(liveCalc.totalPayment)}</p>
                         </div>
                       </div>
                     </div>
@@ -525,70 +523,68 @@ const Debts = () => {
 
                 {/* STEP 3: Settings */}
                 {step === 3 && (
-                  <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-5">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div>
-                        <label className="text-xs font-bold text-text-muted uppercase tracking-wider mb-2 block">Tgl Pinjam / Cair</label>
-                        <input type="date" value={form.startDate} onChange={e => updateForm('startDate', e.target.value)}
-                          className="w-full bg-body border border-card-border rounded-xl px-4 py-3.5 outline-none focus:border-[#5B4CF7] text-text-main font-semibold" />
-                      </div>
-                      <div>
-                        <label className="text-xs font-bold text-text-muted uppercase tracking-wider mb-2 block">Tgl Jatuh Tempo Tiap Bulan</label>
-                        <input type="number" min="1" max="31" value={form.dueDateDay} onChange={e => updateForm('dueDateDay', e.target.value)} placeholder="Contoh: 25"
-                          className="w-full bg-body border border-card-border rounded-xl px-4 py-3.5 outline-none focus:border-[#5B4CF7] text-text-main font-semibold" />
-                      </div>
+                  <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-3 sm:space-y-4">
+                    <div>
+                      <label className="text-[10px] sm:text-xs font-bold text-text-muted uppercase tracking-wider mb-1 sm:mb-1.5 block">Tgl Cair</label>
+                      <input type="date" value={form.startDate} onChange={e => updateForm('startDate', e.target.value)}
+                        className="w-full bg-body border border-card-border rounded-xl sm:rounded-2xl px-2.5 sm:px-3.5 py-2 sm:py-2.5 outline-none focus:border-[#5B4CF7] text-text-main font-semibold text-xs sm:text-sm" />
+                    </div>
+                    <div>
+                      <label className="text-[10px] sm:text-xs font-bold text-text-muted uppercase tracking-wider mb-1 sm:mb-1.5 block">Tgl Jatuh Tempo</label>
+                      <input type="number" min="1" max="31" value={form.dueDateDay} onChange={e => updateForm('dueDateDay', e.target.value)} placeholder="Tgl 1-31"
+                        className="w-full bg-body border border-card-border rounded-xl sm:rounded-2xl px-2.5 sm:px-3.5 py-2 sm:py-2.5 outline-none focus:border-[#5B4CF7] text-text-main font-semibold text-xs sm:text-sm" />
                     </div>
 
-                    <div className="bg-body/50 border border-card-border rounded-xl p-4 flex items-center justify-between">
+                    <div className="bg-body/50 border border-card-border rounded-xl sm:rounded-2xl p-2.5 sm:p-3.5 flex items-center justify-between">
                       <div>
-                        <p className="text-sm font-bold text-text-main">Hutang Sudah Berjalan?</p>
-                        <p className="text-[11px] text-text-muted mt-0.5">Aktifkan jika hutang ini sudah dicicil sebelumnya</p>
+                        <p className="text-xs sm:text-sm font-bold text-text-main">Hutang Sudah Berjalan?</p>
+                        <p className="text-[9px] sm:text-xs text-text-muted">Aktifkan jika sudah dicicil sebelumnya</p>
                       </div>
                       <button type="button" onClick={() => updateForm('isExisting', !form.isExisting)}>
-                        {form.isExisting ? <ToggleRight size={32} className="text-[#5B4CF7]" /> : <ToggleLeft size={32} className="text-text-muted" />}
+                        {form.isExisting ? <ToggleRight size={24} className="text-[#5B4CF7]" /> : <ToggleLeft size={24} className="text-text-muted" />}
                       </button>
                     </div>
 
                     {form.isExisting && (
                       <div>
-                        <label className="text-xs font-bold text-text-muted uppercase tracking-wider mb-2 block">Sudah Dicicil Berapa Bulan?</label>
-                        <input type="number" value={form.elapsedMonths} onChange={e => updateForm('elapsedMonths', e.target.value)} placeholder="Berapa bulan berjalan"
-                          className="w-full bg-body border border-card-border rounded-xl px-4 py-3.5 outline-none focus:border-[#5B4CF7] text-text-main font-semibold" />
+                        <label className="text-[10px] sm:text-xs font-bold text-text-muted uppercase tracking-wider mb-1 sm:mb-1.5 block">Sudah Dicicil Berapa Bulan?</label>
+                        <input type="number" value={form.elapsedMonths} onChange={e => updateForm('elapsedMonths', e.target.value)} placeholder="0"
+                          className="w-full bg-body border border-card-border rounded-xl sm:rounded-2xl px-3 sm:px-4 py-2 sm:py-3 outline-none focus:border-[#5B4CF7] text-text-main font-semibold text-xs sm:text-sm" />
                       </div>
                     )}
 
                     <div>
-                      <label className="text-xs font-bold text-text-muted uppercase tracking-wider mb-2 block">Bayar Otomatis dari Dompet? (Opsional)</label>
+                      <label className="text-[10px] sm:text-xs font-bold text-text-muted uppercase tracking-wider mb-1 sm:mb-1.5 block">Bayar Otomatis dari Dompet? (Opsional)</label>
                       <select value={form.walletId} onChange={e => updateForm('walletId', e.target.value)}
-                        className="w-full bg-body border border-card-border rounded-xl px-4 py-3.5 outline-none focus:border-[#5B4CF7] text-text-main font-semibold appearance-none">
+                        className="w-full bg-body border border-card-border rounded-xl sm:rounded-2xl px-3 sm:px-4 py-2 sm:py-3 outline-none focus:border-[#5B4CF7] text-text-main font-semibold appearance-none text-xs sm:text-sm">
                         <option value="">Jangan potong otomatis</option>
                         {wallets.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
                       </select>
                     </div>
 
                     <div>
-                      <label className="text-xs font-bold text-text-muted uppercase tracking-wider mb-2 block">Catatan (Opsional)</label>
-                      <textarea value={form.notes} onChange={e => updateForm('notes', e.target.value)} placeholder="Tuliskan tujuan pinjaman, kontak, dll." rows={2}
-                        className="w-full bg-body border border-card-border rounded-xl px-4 py-3.5 outline-none focus:border-[#5B4CF7] text-text-main font-medium resize-none" />
+                      <label className="text-[10px] sm:text-xs font-bold text-text-muted uppercase tracking-wider mb-1 sm:mb-1.5 block">Catatan (Opsional)</label>
+                      <textarea value={form.notes} onChange={e => updateForm('notes', e.target.value)} placeholder="Catatan pinjaman..." rows={2}
+                        className="w-full bg-body border border-card-border rounded-xl sm:rounded-2xl px-3 sm:px-4 py-2 sm:py-3 outline-none focus:border-[#5B4CF7] text-text-main font-medium resize-none text-xs sm:text-sm" />
                     </div>
                   </motion.div>
                 )}
               </div>
 
               {/* Footer Actions */}
-              <div className="p-6 border-t border-card-border flex items-center justify-between bg-body/30">
+              <div className="px-4 py-2.5 sm:px-6 sm:py-4 border-t border-card-border flex items-center justify-between bg-body/30 shrink-0">
                 {step > 1 ? (
-                  <button onClick={() => setStep(step - 1)} className="flex items-center gap-2 px-4 py-2.5 text-text-muted hover:text-text-main font-bold transition-colors">
-                    <ChevronLeft size={18} /> Kembali
+                  <button onClick={() => setStep(step - 1)} className="flex items-center gap-1 px-3 py-2 text-text-muted hover:text-text-main text-xs sm:text-sm font-bold transition-colors">
+                    <ChevronLeft size={14} /> Kembali
                   </button>
                 ) : <div />}
                 
                 {step < 3 ? (
-                  <button onClick={handleNextStep} className="flex items-center gap-2 px-6 py-2.5 bg-[#5B4CF7] text-white rounded-xl font-bold shadow-lg shadow-[#5B4CF7]/20 hover:scale-[1.02] active:scale-95 transition-all">
-                    Lanjut <ChevronRight size={18} />
+                  <button onClick={handleNextStep} className="flex items-center gap-1 px-4 sm:px-5 py-2 sm:py-2.5 bg-[#5B4CF7] text-white rounded-xl sm:rounded-2xl text-xs sm:text-sm font-bold shadow-sm hover:scale-[1.02] active:scale-95 transition-all">
+                    Lanjut <ChevronRight size={14} />
                   </button>
                 ) : (
-                  <button onClick={handleSubmit} disabled={isSubmitting} className="flex items-center gap-2 px-8 py-2.5 bg-emerald-500 text-white rounded-xl font-black shadow-lg shadow-emerald-500/20 hover:scale-[1.02] active:scale-95 transition-all disabled:opacity-70 disabled:hover:scale-100">
+                  <button onClick={handleSubmit} disabled={isSubmitting} className="flex items-center gap-1 px-5 sm:px-6 py-2 sm:py-2.5 bg-emerald-500 text-white rounded-xl sm:rounded-2xl text-xs sm:text-sm font-black shadow-sm hover:scale-[1.02] active:scale-95 transition-all disabled:opacity-70 disabled:hover:scale-100">
                     {isSubmitting ? "Menyimpan..." : "Simpan Hutang"}
                   </button>
                 )}
@@ -601,50 +597,50 @@ const Debts = () => {
       {/* PAY DEBT MODAL */}
       <AnimatePresence>
         {payModalDebt && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6">
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-3.5 sm:p-4">
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
               className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setPayModalDebt(null)} />
             
             <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="relative w-full max-w-md bg-card border border-card-border rounded-[2rem] shadow-2xl flex flex-col overflow-hidden">
+              className="relative w-full max-w-xs sm:max-w-md md:max-w-lg bg-card border border-card-border rounded-2xl sm:rounded-3xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden">
               
-              <div className="flex items-center justify-between p-6 border-b border-card-border bg-body/30">
+              <div className="flex items-center justify-between px-4 py-3 sm:px-6 sm:py-4 md:py-5 border-b border-card-border bg-body/30 shrink-0">
                 <div>
-                  <h3 className="text-xl font-black text-text-main tracking-tight">{payModalDebt.monthly > 0 ? "Bayar Cicilan" : "Bayar Hutang"}</h3>
-                  <p className="text-sm text-text-muted mt-1">{payModalDebt.name}</p>
+                  <h3 className="text-base sm:text-xl font-black text-text-main tracking-tight">{payModalDebt.monthly > 0 ? "Bayar Cicilan" : "Bayar Hutang"}</h3>
+                  <p className="text-[10px] sm:text-xs text-text-muted">{payModalDebt.name}</p>
                 </div>
-                <button onClick={() => setPayModalDebt(null)} className="w-10 h-10 rounded-full bg-card-border/50 flex items-center justify-center text-text-muted hover:text-text-main transition-colors">
-                  <X size={20} />
+                <button onClick={() => setPayModalDebt(null)} className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl bg-card-border/50 flex items-center justify-center text-text-muted hover:text-rose-500 hover:bg-rose-500/10 transition-colors">
+                  <X size={16} />
                 </button>
               </div>
 
-              <div className="p-6">
+              <div className="p-3.5 sm:p-6 md:p-7 overflow-y-auto flex-1">
                 {payError && (
-                  <div className="mb-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-500 text-sm font-bold">
+                  <div className="mb-3 p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-500 text-xs font-bold">
                     {payError}
                   </div>
                 )}
-                <div className="space-y-4">
+                <div className="space-y-3 sm:space-y-4">
                   <div>
-                    <label className="text-xs font-bold text-text-muted uppercase tracking-wider mb-2 block">Nominal Bayar</label>
+                    <label className="text-[10px] sm:text-xs font-bold text-text-muted uppercase tracking-wider mb-1 sm:mb-1.5 block">Nominal Bayar</label>
                     <div className="relative">
-                      <span className="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted font-bold">Rp</span>
+                      <span className="absolute left-3 sm:left-3.5 top-1/2 -translate-y-1/2 text-text-muted font-bold text-xs sm:text-sm">Rp</span>
                       <input
                         type="number"
                         value={payAmount}
                         onChange={(e) => setPayAmount(e.target.value)}
-                        className="w-full bg-body border border-card-border rounded-xl px-12 py-3 text-text-main font-bold focus:border-[#5B4CF7] focus:ring-1 focus:ring-[#5B4CF7] transition-all outline-none"
+                        className="w-full bg-body border border-card-border rounded-xl sm:rounded-2xl pl-9 sm:pl-10 pr-3 sm:pr-4 py-2 sm:py-3 text-text-main font-bold focus:border-[#5B4CF7] focus:ring-1 focus:ring-[#5B4CF7] transition-all outline-none text-xs sm:text-sm"
                         placeholder="0"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="text-xs font-bold text-text-muted uppercase tracking-wider mb-2 block">Sumber Dana (Dompet)</label>
+                    <label className="text-[10px] sm:text-xs font-bold text-text-muted uppercase tracking-wider mb-1 sm:mb-1.5 block">Sumber Dana (Dompet)</label>
                     <select
                       value={payWalletId}
                       onChange={(e) => setPayWalletId(e.target.value)}
-                      className="w-full bg-body border border-card-border rounded-xl px-4 py-3 text-text-main font-bold focus:border-[#5B4CF7] focus:ring-1 focus:ring-[#5B4CF7] transition-all outline-none appearance-none"
+                      className="w-full bg-body border border-card-border rounded-xl sm:rounded-2xl px-3 sm:px-4 py-2 sm:py-3 text-text-main font-bold focus:border-[#5B4CF7] focus:ring-1 focus:ring-[#5B4CF7] transition-all outline-none appearance-none text-xs sm:text-sm"
                     >
                       <option value="">Bayar Manual (Tanpa Potong Saldo)</option>
                       {wallets.map(w => (
@@ -655,8 +651,8 @@ const Debts = () => {
                 </div>
               </div>
 
-              <div className="p-6 border-t border-card-border bg-body/30 flex justify-end">
-                <button onClick={handlePaySubmit} disabled={isPaying || !payAmount} className="flex items-center gap-2 px-8 py-2.5 bg-emerald-500 text-white rounded-xl font-black shadow-lg shadow-emerald-500/20 hover:scale-[1.02] active:scale-95 transition-all disabled:opacity-70 disabled:hover:scale-100">
+              <div className="px-4 py-2.5 sm:px-6 sm:py-4 border-t border-card-border bg-body/30 flex justify-end shrink-0">
+                <button onClick={handlePaySubmit} disabled={isPaying || !payAmount} className="w-full sm:w-auto flex items-center justify-center gap-1.5 px-5 sm:px-6 py-2 sm:py-2.5 bg-emerald-500 text-white rounded-xl sm:rounded-2xl font-black shadow-md active:scale-95 transition-all disabled:opacity-70 text-xs sm:text-sm">
                   {isPaying ? "Memproses..." : "Konfirmasi Pembayaran"}
                 </button>
               </div>

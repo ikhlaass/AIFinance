@@ -158,10 +158,10 @@ const Settings = () => {
   };
 
   const TABS = [
-    { id: "wallet", label: "Dompet", icon: Wallet },
-    { id: "import", label: "Manajemen Data", icon: Database },
-    { id: "ai-assign", label: "AI Assignment", icon: Zap },
-    { id: "account", label: "Akun", icon: User },
+    { id: "wallet", label: "Dompet", shortLabel: "Dompet", icon: Wallet },
+    { id: "import", label: "Manajemen Data", shortLabel: "Data", icon: Database },
+    { id: "ai-assign", label: "AI Assignment", shortLabel: "AI Atur", icon: Zap },
+    { id: "account", label: "Akun", shortLabel: "Akun", icon: User },
   ];
 
   const totalBalance = wallets.reduce(
@@ -170,32 +170,32 @@ const Settings = () => {
   );
 
   return (
-    <div className="max-w-[1600px] mx-auto space-y-8 pb-20 animate-in fade-in duration-700">
+    <div className="max-w-[1600px] mx-auto space-y-6 sm:space-y-8 pb-32 animate-in fade-in duration-700 w-full max-w-full min-w-0 overflow-x-hidden">
       {/* Profile hero */}
-      <section className="relative overflow-hidden rounded-[1.75rem] brand-gradient p-7 md:p-9 text-white shadow-[0_24px_60px_-20px_rgba(79,70,229,0.7)]">
+      <section className="relative overflow-hidden rounded-3xl md:rounded-[1.75rem] brand-gradient p-5 sm:p-7 md:p-9 text-white shadow-[0_24px_60px_-20px_rgba(79,70,229,0.7)] min-w-0">
         <div className="absolute -top-16 -right-10 w-64 h-64 rounded-full bg-white/15 blur-3xl animate-float-slow" />
-        <div className="relative z-10 flex flex-col md:flex-row items-center md:items-end justify-between gap-6">
-          <div className="flex items-center gap-4">
-            <div className="w-16 h-16 rounded-2xl bg-white/15 backdrop-blur border border-white/20 flex items-center justify-center text-2xl font-black shrink-0">
+        <div className="relative z-10 flex flex-col md:flex-row items-start md:items-end justify-between gap-5 sm:gap-6 min-w-0">
+          <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white/15 backdrop-blur border border-white/20 flex items-center justify-center text-xl sm:text-2xl font-black shrink-0">
               {(overview.user.name || "U").charAt(0).toUpperCase()}
             </div>
-            <div>
+            <div className="min-w-0">
               <p className="text-[10px] font-black uppercase tracking-[0.24em] text-white/70">
                 Akun
               </p>
-              <h2 className="text-2xl md:text-3xl font-black tracking-tight">
+              <h2 className="text-xl sm:text-2xl md:text-3xl font-black tracking-tight truncate">
                 {overview.user.name || "User"}
               </h2>
-              <p className="text-xs font-medium text-white/70 mt-0.5">
+              <p className="text-xs font-medium text-white/70 mt-0.5 truncate">
                 {overview.user.email || "-"}
               </p>
             </div>
           </div>
-          <div className="text-center md:text-right">
-            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/60">
+          <div className="text-left md:text-right min-w-0">
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/60 truncate">
               Total Saldo • {wallets.length} Dompet
             </p>
-            <p className="mt-1 text-2xl md:text-3xl font-black tabular-nums">
+            <p className="mt-1 text-2xl sm:text-3xl font-black tabular-nums whitespace-nowrap truncate">
               {toRp(totalBalance)}
             </p>
           </div>
@@ -219,7 +219,8 @@ const Settings = () => {
         </div>
       )}
 
-      <div className="flex gap-2 overflow-x-auto pb-2 -mx-4 px-4 md:mx-0 md:px-0 md:overflow-visible md:flex-wrap">
+      {/* Responsive Segmented Tabs */}
+      <div className="grid grid-cols-4 gap-1 p-1 bg-card/80 backdrop-blur-xl border border-card-border rounded-2xl shadow-sm min-w-0 w-full">
         {TABS.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
@@ -227,50 +228,51 @@ const Settings = () => {
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`flex-shrink-0 whitespace-nowrap inline-flex items-center gap-2 px-5 py-3 rounded-xl font-semibold text-sm transition-all ${
+              className={`flex items-center justify-center gap-1 sm:gap-2 py-2.5 px-1 sm:px-4 rounded-xl font-bold text-xs sm:text-sm transition-all min-w-0 ${
                 isActive
-                  ? "brand-gradient text-white shadow-[0_10px_28px_-8px_rgba(79,70,229,0.65)]"
-                  : "bg-card border border-card-border text-text-muted hover:text-text-main hover:border-brand/40"
+                  ? "brand-gradient text-white shadow-md shadow-brand/25"
+                  : "text-text-muted hover:text-text-main hover:bg-body/40"
               }`}
             >
-              <Icon size={18} />
-              {tab.label}
+              <Icon size={16} className="shrink-0" />
+              <span className="truncate hidden sm:inline">{tab.label}</span>
+              <span className="truncate sm:hidden">{tab.shortLabel}</span>
             </button>
           );
         })}
       </div>
 
       {activeTab === "wallet" && (
-        <section className="space-y-6">
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <h2 className="text-sm font-bold text-text-main uppercase tracking-widest">
+        <section className="space-y-6 min-w-0">
+          <div className="flex items-center justify-between gap-3 min-w-0">
+            <div className="min-w-0">
+              <h2 className="text-sm font-bold text-text-main uppercase tracking-widest truncate">
                 Saldo Dompet
               </h2>
-              <p className="text-xs text-text-muted mt-1">
+              <p className="text-xs text-text-muted mt-0.5 truncate">
                 Kelola akun keuangan Anda
               </p>
             </div>
             <button
               onClick={() => setIsWalletModalOpen(true)}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-white font-bold text-sm hover:shadow-lg shadow-primary/30 transition-all active:scale-95"
+              className="inline-flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-brand text-white font-bold text-xs sm:text-sm hover:shadow-lg shadow-brand/30 transition-all active:scale-95 shrink-0"
             >
-              <Plus size={18} /> Tambah
+              <Plus size={16} /> Tambah
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 min-w-0">
             {wallets.map((wallet) => (
               <article
                 key={wallet.id}
-                className="surface-card px-5 py-4 hover:border-primary/40 flex items-start justify-between gap-3"
+                className="surface-card px-4 sm:px-5 py-3.5 sm:py-4 hover:border-brand/40 flex items-start justify-between gap-3 rounded-2xl min-w-0"
               >
                 <div className="min-w-0">
-                  <p className="text-[10px] font-black uppercase tracking-[0.14em] text-text-muted">
+                  <p className="text-[10px] font-black uppercase tracking-[0.14em] text-text-muted truncate">
                     {wallet.name}
                   </p>
                   <p
-                    className={`mt-2 text-lg font-black leading-tight tracking-tight ${
+                    className={`mt-1.5 sm:mt-2 text-base sm:text-lg font-black leading-tight tracking-tight tabular-nums whitespace-nowrap truncate ${
                       Number(wallet.balance) < 0
                         ? "text-rose-500"
                         : "text-emerald-500"
@@ -283,9 +285,10 @@ const Settings = () => {
                   type="button"
                   disabled={isBusy}
                   onClick={() => deleteWallet(wallet.id)}
-                  className="p-2 rounded-lg text-rose-500 hover:bg-rose-500/10 transition-all disabled:opacity-50"
+                  className="p-1.5 sm:p-2 rounded-xl text-rose-500 hover:bg-rose-500/10 transition-all disabled:opacity-50 shrink-0"
+                  title="Hapus dompet"
                 >
-                  <Trash2 size={18} />
+                  <Trash2 size={16} />
                 </button>
               </article>
             ))}
@@ -404,26 +407,26 @@ const Settings = () => {
       {activeTab === "ai-assign" && <AIAssignmentPanel />}
 
       {isWalletModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3.5 sm:p-4">
           <div
             className="absolute inset-0 bg-black/40 backdrop-blur-sm animate-in fade-in duration-300"
             onClick={() => setIsWalletModalOpen(false)}
           />
-          <div className="relative w-full max-w-sm bg-card border border-card-border rounded-[1.75rem] shadow-2xl p-8 animate-in zoom-in-95 duration-300">
-            <div className="flex justify-between items-start mb-6">
+          <div className="relative w-full max-w-xs sm:max-w-md md:max-w-lg bg-card border border-card-border rounded-2xl sm:rounded-3xl shadow-2xl p-4 sm:p-6 md:p-8 animate-in zoom-in-95 duration-300 max-h-[90vh] flex flex-col overflow-y-auto">
+            <div className="flex justify-between items-start mb-3 sm:mb-5 shrink-0">
               <div>
-                <h2 className="text-xl font-black text-text-main">
+                <h2 className="text-base sm:text-xl font-black text-text-main">
                   Tambah Dompet
                 </h2>
-                <p className="text-[10px] text-text-muted font-bold uppercase tracking-[0.14em] mt-1">
+                <p className="text-[10px] sm:text-xs text-text-muted font-bold uppercase tracking-wider mt-0.5">
                   Buat akun keuangan baru
                 </p>
               </div>
               <button
                 onClick={() => setIsWalletModalOpen(false)}
-                className="text-text-muted hover:text-text-main hover:bg-body/40 p-2 rounded-lg transition-all"
+                className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-lg sm:rounded-xl bg-body/50 text-text-muted hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
               >
-                <X size={20} />
+                <X size={16} />
               </button>
             </div>
 
@@ -432,11 +435,11 @@ const Settings = () => {
                 e.preventDefault();
                 addWallet();
               }}
-              className="space-y-4"
+              className="space-y-3 sm:space-y-4"
             >
               <div>
-                <label className="text-[10px] font-black uppercase tracking-[0.14em] text-text-muted block mb-2">
-                  Nama Bank/E-Wallet
+                <label className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-text-muted block mb-1 sm:mb-1.5">
+                  Nama Bank / E-Wallet
                 </label>
                 <input
                   type="text"
@@ -444,12 +447,12 @@ const Settings = () => {
                   value={newWalletName}
                   onChange={(e) => setNewWalletName(e.target.value)}
                   required
-                  className="w-full bg-body/50 border border-card-border rounded-xl px-4 py-3 text-text-main placeholder:text-text-muted outline-none focus:border-primary font-semibold transition-all"
+                  className="w-full bg-body/50 border border-card-border rounded-xl sm:rounded-2xl px-3 sm:px-4 py-2 sm:py-3 text-text-main placeholder:text-text-muted outline-none focus:border-primary font-semibold transition-all text-xs sm:text-sm"
                 />
               </div>
 
               <div>
-                <label className="text-[10px] font-black uppercase tracking-[0.14em] text-text-muted block mb-2">
+                <label className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-text-muted block mb-1 sm:mb-1.5">
                   Saldo Awal (Rp)
                 </label>
                 <input
@@ -457,16 +460,16 @@ const Settings = () => {
                   placeholder="0"
                   value={newWalletBalance}
                   onChange={(e) => setNewWalletBalance(e.target.value)}
-                  className="w-full bg-body/50 border border-card-border rounded-xl px-4 py-3 text-text-main outline-none focus:border-primary font-semibold transition-all"
+                  className="w-full bg-body/50 border border-card-border rounded-xl sm:rounded-2xl px-3 sm:px-4 py-2 sm:py-3 text-text-main outline-none focus:border-primary font-semibold transition-all text-xs sm:text-sm"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={isBusy}
-                className="w-full py-4 bg-primary hover:shadow-lg shadow-primary/30 text-white rounded-xl font-bold transition-all flex items-center justify-center gap-2 disabled:opacity-60 active:scale-95 mt-6"
+                className="w-full py-2.5 sm:py-3.5 bg-primary hover:shadow-lg shadow-primary/30 text-white rounded-xl sm:rounded-2xl font-bold transition-all flex items-center justify-center gap-1.5 disabled:opacity-60 active:scale-95 mt-1 sm:mt-2 text-xs sm:text-sm uppercase tracking-wider"
               >
-                <Plus size={18} /> {isBusy ? "Membuat..." : "Konfirmasi"}
+                <Plus size={16} /> {isBusy ? "Membuat..." : "Konfirmasi"}
               </button>
             </form>
           </div>

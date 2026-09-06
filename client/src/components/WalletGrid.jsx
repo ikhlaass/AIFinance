@@ -19,18 +19,18 @@ const WalletItem = ({ wallet, onDelete, canDelete }) => {
   const isNegative = Number(wallet.balance) < 0;
 
   return (
-    <div className="group relative flex items-center justify-between p-3 px-4 rounded-2xl bg-card border border-card-border hover:border-primary/30 transition-all duration-500 shadow-[0_10px_28px_rgba(15,23,42,0.08)] hover:shadow-[0_14px_36px_rgba(15,23,42,0.10)] min-h-[60px] overflow-hidden">
-      <div className="relative z-10 flex items-center gap-3">
-        <div className="w-8 h-8 bg-primary/10 rounded-xl flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all duration-500 shadow-inner">
+    <div className="group relative flex items-center justify-between p-3 px-3.5 sm:px-4 rounded-2xl bg-card border border-card-border hover:border-primary/30 transition-all duration-500 shadow-[0_10px_28px_rgba(15,23,42,0.08)] hover:shadow-[0_14px_36px_rgba(15,23,42,0.10)] min-h-[60px] overflow-hidden">
+      <div className="relative z-10 flex items-center gap-2.5 sm:gap-3 min-w-0">
+        <div className="w-8 h-8 bg-primary/10 rounded-xl flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all duration-500 shadow-inner shrink-0">
           <Wallet size={14} />
         </div>
-        <div className="flex flex-col">
-          <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider">
+        <div className="flex flex-col min-w-0">
+          <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider truncate">
             {wallet.name}
           </span>
           <span
             className={cn(
-              "text-sm font-black tracking-tighter",
+              "text-xs sm:text-sm font-black tracking-tighter truncate whitespace-nowrap",
               isNegative ? "text-rose-500" : "text-text-main",
             )}
           >
@@ -45,7 +45,7 @@ const WalletItem = ({ wallet, onDelete, canDelete }) => {
             e.stopPropagation();
             onDelete(wallet.id);
           }}
-          className="opacity-0 group-hover:opacity-100 transition-all duration-300 p-1.5 text-text-muted hover:text-rose-500 hover:bg-rose-500/10 rounded-lg focus:outline-none"
+          className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all duration-300 p-1.5 text-text-muted hover:text-rose-500 hover:bg-rose-500/10 rounded-lg focus:outline-none shrink-0"
         >
           <Trash2 size={12} />
         </button>
@@ -74,6 +74,9 @@ const WalletGrid = ({ manage = true }) => {
 
   useEffect(() => {
     fetchWallets();
+    const handlePortfolioChanged = () => fetchWallets();
+    document.addEventListener("portfolio-changed", handlePortfolioChanged);
+    return () => document.removeEventListener("portfolio-changed", handlePortfolioChanged);
   }, [fetchWallets]);
 
   const handleAddWallet = async (e) => {
@@ -164,33 +167,33 @@ const WalletGrid = ({ manage = true }) => {
 
       {/* CREATE WALLET MODAL */}
       {manage && isModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3.5 sm:p-4">
           <div
             className="absolute inset-0 bg-black/40 backdrop-blur-sm animate-in fade-in duration-300"
             onClick={() => setIsModalOpen(false)}
           />
-          <div className="relative w-full max-w-sm bg-card border border-card-border rounded-[2.5rem] shadow-[0_16px_40px_rgba(15,23,42,0.12)] p-10 animate-in zoom-in-95 duration-300 text-text-main">
-            <div className="flex justify-between items-center mb-8">
+          <div className="relative w-full max-w-xs sm:max-w-md md:max-w-lg bg-card border border-card-border rounded-2xl sm:rounded-3xl shadow-2xl p-4 sm:p-6 md:p-8 animate-in zoom-in-95 duration-300 text-text-main max-h-[90vh] flex flex-col overflow-y-auto">
+            <div className="flex justify-between items-center mb-3 sm:mb-5 shrink-0">
               <div>
-                <h2 className="text-2xl font-bold text-text-main tracking-tight">
+                <h2 className="text-base sm:text-xl font-bold text-text-main tracking-tight">
                   Tambah Dompet
                 </h2>
-                <p className="text-[10px] text-text-muted font-bold uppercase tracking-widest">
+                <p className="text-[10px] sm:text-xs text-text-muted font-bold uppercase tracking-wider">
                   Atur sendiri dompet Anda
                 </p>
               </div>
               <button
                 onClick={() => setIsModalOpen(false)}
-                className="text-text-muted hover:text-text-main transition-colors"
+                className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-lg sm:rounded-xl bg-body/50 text-text-muted hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
               >
-                <X size={24} />
+                <X size={16} />
               </button>
             </div>
 
-            <form onSubmit={handleAddWallet} className="space-y-6">
-              <div className="space-y-2">
-                <label className="text-[10px] font-bold text-text-muted uppercase tracking-widest ml-1">
-                  Nama Rekening/E-Wallet
+            <form onSubmit={handleAddWallet} className="space-y-3 sm:space-y-4">
+              <div>
+                <label className="text-[10px] sm:text-xs font-bold text-text-muted uppercase tracking-wider mb-1 sm:mb-1.5 block">
+                  Nama Rekening / E-Wallet
                 </label>
                 <input
                   type="text"
@@ -198,16 +201,16 @@ const WalletGrid = ({ manage = true }) => {
                   value={newWalletName}
                   onChange={(e) => setNewWalletName(e.target.value)}
                   required
-                  className="w-full bg-body/50 border border-card-border rounded-2xl px-6 py-4 outline-none focus:border-primary font-bold text-text-main transition-all"
+                  className="w-full bg-body/50 border border-card-border rounded-xl sm:rounded-2xl px-3 sm:px-4 py-2 sm:py-3 outline-none focus:border-primary font-bold text-text-main transition-all text-xs sm:text-sm"
                 />
               </div>
 
-              <div className="space-y-2">
-                <label className="text-[10px] font-bold text-text-muted uppercase tracking-widest ml-1">
+              <div>
+                <label className="text-[10px] sm:text-xs font-bold text-text-muted uppercase tracking-wider mb-1 sm:mb-1.5 block">
                   Saldo Awal (Rp)
                 </label>
                 <div className="relative">
-                  <span className="absolute left-6 top-1/2 -translate-y-1/2 text-text-muted font-bold">
+                  <span className="absolute left-3 sm:left-3.5 top-1/2 -translate-y-1/2 text-text-muted font-bold text-xs sm:text-sm">
                     Rp
                   </span>
                   <input
@@ -215,7 +218,7 @@ const WalletGrid = ({ manage = true }) => {
                     placeholder="0"
                     value={initialBalance}
                     onChange={(e) => setInitialBalance(e.target.value)}
-                    className="w-full bg-body/50 border border-card-border rounded-2xl pl-14 pr-6 py-4 outline-none focus:border-primary font-bold text-text-main transition-all"
+                    className="w-full bg-body/50 border border-card-border rounded-xl sm:rounded-2xl pl-9 sm:pl-11 pr-3 sm:pr-4 py-2 sm:py-3 outline-none focus:border-primary font-bold text-text-main transition-all text-xs sm:text-sm"
                   />
                 </div>
               </div>
@@ -223,7 +226,7 @@ const WalletGrid = ({ manage = true }) => {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full py-5 bg-brand hover:bg-brand text-white rounded-2xl text-xs font-bold uppercase tracking-widest transition-all shadow-xl shadow-blue-950/40 flex items-center justify-center gap-2 active:scale-95"
+                className="w-full py-2.5 sm:py-3.5 bg-brand hover:bg-brand text-white rounded-xl sm:rounded-2xl text-xs sm:text-sm font-bold uppercase tracking-wider transition-all shadow-md shadow-blue-950/40 flex items-center justify-center gap-1.5 active:scale-95 mt-1 sm:mt-2"
               >
                 <Plus size={16} />{" "}
                 {isSubmitting ? "Mendaftarkan..." : "Konfirmasi Dompet"}

@@ -67,7 +67,7 @@ const Layout = ({ children, theme, toggleTheme }) => {
   }
 
   return (
-    <div className="flex min-h-screen bg-bg-main text-text-main font-sans selection:bg-brand/25 transition-colors duration-300">
+    <div className="flex min-h-screen bg-bg-main text-text-main font-sans selection:bg-brand/25 transition-colors duration-300 w-full max-w-full overflow-x-hidden">
       <Sidebar
         theme={theme}
         toggleTheme={toggleTheme}
@@ -83,41 +83,41 @@ const Layout = ({ children, theme, toggleTheme }) => {
         />
       )}
 
-      <main className="flex-1 lg:ml-64 w-full p-4 md:p-8 lg:p-12 transition-all">
-        <div className="mx-auto w-full max-w-[1400px]">
+      <main className="flex-1 lg:ml-64 w-full max-w-full min-w-0 p-4 pb-28 md:p-8 md:pb-12 lg:p-12 transition-all overflow-x-hidden">
+        <div className="mx-auto w-full max-w-[1400px] min-w-0">
           {/* Header */}
-          <header className="flex justify-between items-center mb-8 md:mb-12 gap-4 md:gap-10">
-            <div className="flex items-center gap-3">
+          <header className="flex justify-between items-center mb-6 md:mb-12 gap-2 sm:gap-4 md:gap-10 min-w-0">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0 shrink-0">
               {/* Mobile: hamburger + brand */}
               <button
                 onClick={() => setIsSidebarOpen(true)}
                 aria-label="Buka menu"
-                className="lg:hidden w-11 h-11 flex items-center justify-center rounded-2xl bg-card border border-card-border text-text-soft hover:text-brand transition-all shadow-sm"
+                className="lg:hidden w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center rounded-2xl bg-card border border-card-border text-text-soft hover:text-brand transition-all shadow-sm shrink-0"
               >
-                <Menu size={20} />
+                <Menu size={18} />
               </button>
-              <div className="lg:hidden">
+              <div className="lg:hidden shrink-0">
                 <BrandMark compact />
               </div>
 
-              <div className="hidden lg:block">
-                <h1 className="text-2xl xl:text-3xl font-black text-text-main tracking-tight leading-none">
+              <div className="hidden lg:block min-w-0">
+                <h1 className="text-2xl xl:text-3xl font-black text-text-main tracking-tight leading-none truncate">
                   {title}
                 </h1>
-                <p className="text-sm text-text-muted font-medium tracking-wide mt-1">
+                <p className="text-sm text-text-muted font-medium tracking-wide mt-1 truncate">
                   {subtitle}
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-2.5 md:gap-3">
+            <div className="flex items-center gap-2 sm:gap-2.5 md:gap-3 shrink-0">
               {/* Theme toggle — mobile only (desktop uses the sidebar toggle) */}
               <button
                 onClick={toggleTheme}
                 aria-label="Ganti tema"
-                className="lg:hidden w-11 h-11 flex items-center justify-center rounded-2xl bg-card border border-card-border text-text-soft hover:text-brand hover:border-brand/40 transition-all shadow-sm"
+                className="lg:hidden w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center rounded-2xl bg-card border border-card-border text-text-soft hover:text-brand hover:border-brand/40 transition-all shadow-sm shrink-0"
               >
-                {isDark ? <Sun size={18} /> : <Moon size={18} />}
+                {isDark ? <Sun size={17} /> : <Moon size={17} />}
               </button>
 
               {location.pathname === "/transactions" && (
@@ -125,9 +125,9 @@ const Layout = ({ children, theme, toggleTheme }) => {
                   onClick={() =>
                     document.dispatchEvent(new CustomEvent("export-csv"))
                   }
-                  className="flex items-center gap-2 px-3 md:px-4 h-11 bg-card border border-card-border rounded-2xl text-xs md:text-sm font-bold text-text-main hover:border-brand/40 transition-all shadow-sm"
+                  className="flex items-center justify-center gap-1.5 px-2.5 sm:px-4 h-10 sm:h-11 bg-card border border-card-border rounded-2xl text-xs md:text-sm font-bold text-text-main hover:border-brand/40 transition-all shadow-sm shrink-0"
                 >
-                  <Download size={18} className="text-brand" />
+                  <Download size={16} className="text-brand" />
                   <span className="hidden sm:inline">Export CSV</span>
                 </button>
               )}
@@ -149,9 +149,9 @@ const Layout = ({ children, theme, toggleTheme }) => {
                       setIsModalOpen(true);
                     }
                   }}
-                  className="brand-gradient text-white px-4 md:px-6 h-11 rounded-2xl text-xs md:text-sm font-black flex items-center gap-2 transition-all shadow-[0_10px_28px_-8px_rgba(79,70,229,0.65)] hover:brightness-110 active:scale-95"
+                  className="brand-gradient text-white px-3 sm:px-6 h-10 sm:h-11 rounded-2xl text-xs md:text-sm font-black flex items-center gap-1.5 sm:gap-2 transition-all shadow-[0_10px_28px_-8px_rgba(79,70,229,0.65)] hover:brightness-110 active:scale-95 shrink-0"
                 >
-                  <Plus size={18} />
+                  <Plus size={16} />
                   <span className="hidden sm:inline">
                     {location.pathname === "/assets"
                       ? "Tambah Aset"

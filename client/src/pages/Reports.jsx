@@ -84,26 +84,26 @@ const panelClass = "surface-card p-4 md:p-5";
 
 const SummaryCard = ({ title, value, tone, icon: Icon, footer }) => (
   <div
-    className={`${panelClass} h-full min-h-[120px] flex flex-col justify-between text-center`}
+    className={`${panelClass} h-full min-h-[110px] sm:min-h-[120px] flex flex-col justify-between text-center min-w-0`}
   >
-    <div className="flex flex-col items-center gap-3 md:gap-4">
+    <div className="flex flex-col items-center gap-2 sm:gap-3 md:gap-4 min-w-0">
       <div
-        className={`w-10 h-10 md:w-11 md:h-11 shrink-0 rounded-2xl flex items-center justify-center ${tone}`}
+        className={`w-9 h-9 sm:w-10 sm:h-10 md:w-11 md:h-11 shrink-0 rounded-2xl flex items-center justify-center ${tone}`}
       >
-        <Icon size={17} />
+        <Icon size={16} className="sm:w-[17px] sm:h-[17px]" />
       </div>
       <div className="min-w-0 w-full">
-        <p className="text-[10px] uppercase tracking-[0.15em] text-text-muted font-black text-center">
+        <p className="text-[9px] sm:text-[10px] uppercase tracking-[0.15em] text-text-muted font-black text-center truncate">
           {title}
         </p>
-        <h3 className="mt-1 text-[1.02rem] sm:text-[1.08rem] md:text-[1.15rem] lg:text-[1.22rem] xl:text-[1.3rem] font-black text-text-main tracking-tight leading-none whitespace-nowrap tabular-nums text-center">
+        <h3 className="mt-1 text-xs sm:text-sm md:text-[1.15rem] lg:text-[1.22rem] font-black text-text-main tracking-tight leading-none whitespace-nowrap tabular-nums text-center truncate" title={value}>
           {value}
         </h3>
       </div>
     </div>
-    <div className="mt-2 min-h-[14px]">
+    <div className="mt-1.5 sm:mt-2 min-h-[14px]">
       {footer ? (
-        <p className="text-[10px] font-bold text-text-muted text-center">
+        <p className="text-[9px] sm:text-[10px] font-bold text-text-muted text-center truncate">
           {footer}
         </p>
       ) : null}
@@ -157,6 +157,12 @@ const Reports = () => {
     fetchReport();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [period, customStart, customEnd]);
+
+  useEffect(() => {
+    const handlePortfolioChanged = () => fetchReport();
+    document.addEventListener("portfolio-changed", handlePortfolioChanged);
+    return () => document.removeEventListener("portfolio-changed", handlePortfolioChanged);
+  }, []);
 
   const trendData = useMemo(() => {
     const labels = report.monthlyTrend.map((item) => formatMonth(item.month));
@@ -291,49 +297,49 @@ const Reports = () => {
   };
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] space-y-6 pb-20 animate-in fade-in duration-700">
-      <section className="grid grid-cols-1 lg:grid-cols-[1.3fr_1fr] gap-4 md:gap-5">
-        <div className="relative overflow-hidden rounded-[1.75rem] brand-gradient p-7 md:p-9 text-white shadow-[0_24px_60px_-20px_rgba(79,70,229,0.7)]">
+    <div className="mx-auto w-full max-w-[1600px] space-y-5 sm:space-y-6 pb-20 animate-in fade-in duration-700 min-w-0 overflow-x-hidden">
+      <section className="grid grid-cols-1 lg:grid-cols-[1.3fr_1fr] gap-4 md:gap-5 min-w-0">
+        <div className="relative overflow-hidden rounded-3xl md:rounded-[1.75rem] brand-gradient p-5 sm:p-7 md:p-9 text-white shadow-[0_24px_60px_-20px_rgba(79,70,229,0.7)] min-w-0">
           <div className="absolute -top-16 -right-10 w-64 h-64 rounded-full bg-white/15 blur-3xl animate-float-slow" />
-          <div className="relative z-10">
-            <p className="text-[11px] font-black uppercase tracking-[0.28em] text-white/75">
+          <div className="relative z-10 min-w-0">
+            <p className="text-[10px] sm:text-[11px] font-black uppercase tracking-[0.28em] text-white/75 truncate">
               Kekayaan Bersih • {report.period.label || "Bulan Ini"}
             </p>
-            <h2 className="mt-3 text-4xl md:text-5xl font-black tracking-tighter tabular-nums">
+            <h2 className="mt-2.5 sm:mt-3 text-3xl sm:text-4xl md:text-5xl font-black tracking-tighter tabular-nums whitespace-nowrap truncate">
               {formatRp(report.position.netWorth)}
             </h2>
             {report.period.startDate && report.period.endDate ? (
-              <p className="mt-2 text-xs font-medium text-white/70">
+              <p className="mt-1.5 sm:mt-2 text-xs font-medium text-white/70 truncate">
                 {report.period.startDate} s/d {report.period.endDate}
               </p>
             ) : null}
 
-            <div className="mt-7 h-px w-full bg-white/20" />
-            <div className="mt-5 grid grid-cols-2 gap-4">
-              <div>
-                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/60">
+            <div className="mt-5 sm:mt-7 h-px w-full bg-white/20" />
+            <div className="mt-4 sm:mt-5 grid grid-cols-2 gap-3 sm:gap-4 min-w-0">
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/60 truncate">
                   Total Aset
                 </p>
-                <p className="mt-1 text-lg md:text-xl font-black tabular-nums">
+                <p className="mt-1 text-xs sm:text-base md:text-xl font-black tabular-nums whitespace-nowrap truncate" title={formatRp(report.position.totalAssets)}>
                   {formatRp(report.position.totalAssets)}
                 </p>
               </div>
-              <div className="text-right">
-                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/60">
+              <div className="text-right min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/60 truncate">
                   Total Kewajiban
                 </p>
-                <p className="mt-1 text-lg md:text-xl font-black tabular-nums">
+                <p className="mt-1 text-xs sm:text-base md:text-xl font-black tabular-nums whitespace-nowrap truncate" title={formatRp(report.position.totalLiabilities)}>
                   {formatRp(report.position.totalLiabilities)}
                 </p>
               </div>
             </div>
-            <p className="mt-3 text-[11px] font-bold text-white/70">
+            <p className="mt-3 text-[11px] font-bold text-white/70 truncate">
               Debt Ratio: {debtToAssetRatio.toFixed(1)}%
             </p>
           </div>
         </div>
 
-        <div className="surface-card p-6 flex flex-col gap-3">
+        <div className="surface-card p-5 sm:p-6 flex flex-col gap-3 min-w-0">
           <p className="text-[11px] font-black uppercase tracking-[0.2em] text-text-muted">
             Periode & Ekspor
           </p>
@@ -385,7 +391,7 @@ const Reports = () => {
         </div>
       </section>
 
-      <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <section className="grid grid-cols-2 sm:grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-4 min-w-0">
         <SummaryCard
           title="Total Pemasukan"
           value={formatRp(report.summary.income)}
@@ -472,11 +478,11 @@ const Reports = () => {
                     key={`${item.category}-${idx}`}
                     className="rounded-xl border border-card-border bg-body/30 p-3"
                   >
-                    <div className="flex items-center justify-between gap-3 text-sm font-bold">
+                    <div className="flex items-center justify-between gap-3 text-sm font-bold min-w-0">
                       <span className="text-text-main truncate">
                         {item.category}
                       </span>
-                      <span className="text-emerald-500">{formatRp(val)}</span>
+                      <span className="text-emerald-500 whitespace-nowrap tabular-nums shrink-0">{formatRp(val)}</span>
                     </div>
                     <p className="mt-1 text-xs text-text-muted">
                       {pct.toFixed(1)}% kontribusi
@@ -522,11 +528,11 @@ const Reports = () => {
                     key={`${item.category}-${idx}`}
                     className="rounded-xl border border-card-border bg-body/30 p-3"
                   >
-                    <div className="flex items-center justify-between gap-3 text-sm font-bold">
+                    <div className="flex items-center justify-between gap-3 text-sm font-bold min-w-0">
                       <span className="text-text-main truncate">
                         {item.category}
                       </span>
-                      <span className="text-rose-500">{formatRp(val)}</span>
+                      <span className="text-rose-500 whitespace-nowrap tabular-nums shrink-0">{formatRp(val)}</span>
                     </div>
                     <p className="mt-1 text-xs text-text-muted">
                       {pct.toFixed(1)}% kontribusi
@@ -558,11 +564,11 @@ const Reports = () => {
                     key={`${item.merchant}-${idx}`}
                     className="rounded-xl border border-card-border p-3 bg-body/30"
                   >
-                    <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center justify-between gap-3 min-w-0">
                       <p className="text-sm font-bold text-text-main truncate">
                         {idx + 1}. {item.merchant}
                       </p>
-                      <p className="text-sm font-black text-rose-500">
+                      <p className="text-sm font-black text-rose-500 whitespace-nowrap tabular-nums shrink-0">
                         {formatRp(item.total)}
                       </p>
                     </div>

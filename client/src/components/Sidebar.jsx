@@ -44,31 +44,7 @@ const menuItems = [
 
 const Sidebar = ({ theme, toggleTheme, isOpen, onClose }) => {
   const isLight = theme === "light";
-  const [netWorth, setNetWorth] = useState(null);
 
-  useEffect(() => {
-    let isMounted = true;
-    fetch("/api/dashboard/summary")
-      .then((res) => res.json())
-      .then((data) => {
-        if (isMounted && data && !data.error) setNetWorth(data.net_worth);
-      })
-      .catch(() => {});
-
-    const handlePortfolioChanged = () => {
-      fetch("/api/dashboard/summary")
-        .then((res) => res.json())
-        .then((data) => {
-          if (isMounted && data && !data.error) setNetWorth(data.net_worth);
-        })
-        .catch(() => {});
-    };
-    document.addEventListener("portfolio-changed", handlePortfolioChanged);
-    return () => {
-      isMounted = false;
-      document.removeEventListener("portfolio-changed", handlePortfolioChanged);
-    };
-  }, []);
 
   return (
     <aside
@@ -165,45 +141,6 @@ const Sidebar = ({ theme, toggleTheme, isOpen, onClose }) => {
         ))}
       </nav>
 
-      {/* Net Worth Snapshot */}
-      <div className="flex-1 min-h-[40px] px-4 flex flex-col justify-center relative overflow-hidden">
-        <div
-          className={cn(
-            "absolute w-40 h-40 rounded-full blur-3xl -z-10",
-            isLight ? "bg-brand/10" : "bg-brand/15",
-          )}
-          style={{ left: "50%", top: "50%", transform: "translate(-50%, -50%)" }}
-        />
-        <NavLink
-          to="/"
-          onClick={onClose}
-          className={cn(
-            "rounded-2xl border p-4 transition-all group",
-            isLight
-              ? "bg-slate-50 border-slate-200 hover:border-brand/40"
-              : "bg-sidebar-active/30 border-card-border hover:border-brand/40",
-          )}
-        >
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[10px] font-black uppercase tracking-[0.2em] text-text-muted">
-              Kekayaan Bersih
-            </span>
-            <div
-              className={cn(
-                "w-6 h-6 rounded-lg flex items-center justify-center",
-                netWorth >= 0
-                  ? "bg-emerald-500/10 text-emerald-500"
-                  : "bg-rose-500/10 text-rose-500",
-              )}
-            >
-              {netWorth >= 0 ? <TrendingUp size={13} /> : <TrendingDown size={13} />}
-            </div>
-          </div>
-          <p className="text-lg font-black text-text-main tracking-tight truncate">
-            {netWorth === null ? "…" : formatRp(netWorth)}
-          </p>
-        </NavLink>
-      </div>
 
       {/* Theme Toggle & User */}
       <div className="p-4 mt-auto space-y-4">

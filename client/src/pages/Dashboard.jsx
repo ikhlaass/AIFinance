@@ -221,37 +221,37 @@ const Dashboard = () => {
     <div className="mx-auto max-w-[1600px] space-y-8 pb-20 animate-in fade-in duration-700">
       {/* Hero balance card */}
       <section className="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-5">
-        <div className="relative overflow-hidden rounded-[1.75rem] brand-gradient p-7 md:p-9 text-white shadow-[0_24px_60px_-20px_rgba(79,70,229,0.7)]">
+        <div className="relative overflow-hidden rounded-3xl md:rounded-[1.75rem] brand-gradient p-5 sm:p-7 md:p-9 text-white shadow-[0_24px_60px_-20px_rgba(79,70,229,0.7)]">
           <div className="absolute -top-16 -right-10 w-64 h-64 rounded-full bg-white/15 blur-3xl animate-float-slow" />
           <div className="absolute -bottom-24 -left-16 w-72 h-72 rounded-full bg-cyan-300/20 blur-3xl" />
           <div className="relative z-10">
             <div className="flex items-center justify-between">
-              <p className="text-[11px] font-black uppercase tracking-[0.28em] text-white/80">
+              <p className="text-[10px] sm:text-[11px] font-black uppercase tracking-[0.28em] text-white/80">
                 Total Kekayaan Bersih
               </p>
-              <span className="flex items-center gap-1.5 rounded-full bg-white/15 backdrop-blur px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest">
+              <span className="flex items-center gap-1.5 rounded-full bg-white/15 backdrop-blur px-2.5 sm:px-3 py-1 sm:py-1.5 text-[9px] sm:text-[10px] font-bold uppercase tracking-widest">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse" />
                 Live
               </span>
             </div>
             {isLoading ? (
-              <div className="mt-4 h-12 w-64 max-w-full rounded-xl bg-white/20 animate-pulse" />
+              <div className="mt-3 sm:mt-4 h-12 w-64 max-w-full rounded-xl bg-white/20 animate-pulse" />
             ) : (
-              <h2 className="mt-4 text-4xl md:text-6xl font-black tracking-tighter tabular-nums">
+              <h2 className="mt-3 sm:mt-4 text-3xl sm:text-4xl md:text-6xl font-black tracking-tighter tabular-nums whitespace-nowrap truncate">
                 {formatRp(summary.net_worth)}
               </h2>
             )}
-            <p className="mt-2 text-xs font-medium text-white/70">
+            <p className="mt-1.5 sm:mt-2 text-xs font-medium text-white/70">
               Cash + Nilai Aset Produktif
             </p>
 
-            <div className="mt-7 h-px w-full bg-white/20" />
-            <div className="mt-5 grid grid-cols-2 gap-4">
+            <div className="mt-5 sm:mt-7 h-px w-full bg-white/20" />
+            <div className="mt-4 sm:mt-5 grid grid-cols-2 gap-4">
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/60">
                   Saldo Dompet
                 </p>
-                <p className="mt-1 text-lg md:text-xl font-black tabular-nums">
+                <p className="mt-1 text-base sm:text-lg md:text-xl font-black tabular-nums whitespace-nowrap truncate">
                   {formatRp(summary.cash_balance)}
                 </p>
               </div>
@@ -259,7 +259,7 @@ const Dashboard = () => {
                 <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/60">
                   Total Aset
                 </p>
-                <p className="mt-1 text-lg md:text-xl font-black tabular-nums">
+                <p className="mt-1 text-base sm:text-lg md:text-xl font-black tabular-nums whitespace-nowrap truncate">
                   {formatRp(summary.total_assets_val || 0)}
                 </p>
               </div>
@@ -268,19 +268,19 @@ const Dashboard = () => {
         </div>
 
         {/* Quick actions */}
-        <div className="surface-card-lg p-6 flex flex-col">
+        <div className="surface-card-lg p-5 sm:p-6 flex flex-col">
           <p className="text-[11px] font-black uppercase tracking-[0.2em] text-text-muted">
             Akses Cepat
           </p>
-          <div className="mt-4 grid grid-cols-2 gap-3 flex-1">
+          <div className="mt-4 grid grid-cols-2 gap-2.5 sm:gap-3 flex-1">
             {quickActions.map((a) => (
               <Link
                 key={a.key}
                 to={a.to}
-                className="group flex flex-col items-center justify-center gap-2.5 rounded-2xl bg-card-alt border border-card-border py-5 hover:border-brand/40 hover:-translate-y-0.5 transition-all"
+                className="group flex flex-col items-center justify-center gap-2 sm:gap-2.5 rounded-2xl bg-card-alt border border-card-border py-4 sm:py-5 hover:border-brand/40 hover:-translate-y-0.5 transition-all"
               >
-                <span className="flex h-11 w-11 items-center justify-center rounded-xl brand-gradient-soft text-brand group-hover:scale-110 transition-transform">
-                  <a.Icon size={19} />
+                <span className="flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-xl brand-gradient-soft text-brand group-hover:scale-110 transition-transform">
+                  <a.Icon size={18} className="sm:w-5 sm:h-5" />
                 </span>
                 <span className="text-xs font-bold text-text-soft">
                   {a.label}
@@ -293,7 +293,7 @@ const Dashboard = () => {
 
       {/* Cash flow stat cards */}
       <section className="space-y-4">
-        <h2 className="text-sm font-black text-text-main uppercase tracking-widest flex items-center gap-3">
+        <h2 className="text-xs sm:text-sm font-black text-text-main uppercase tracking-widest flex items-center gap-2.5 sm:gap-3">
           <span className="w-1.5 h-4 rounded-full brand-gradient" />
           Ringkasan Cash Flow —{" "}
           {new Date().toLocaleDateString("id-ID", {
@@ -304,29 +304,30 @@ const Dashboard = () => {
         {isLoading ? (
           <SkeletonStatRow count={4} />
         ) : (
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-5">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 md:gap-5">
             {cashflowCards.map((card) => (
               <article
                 key={card.key}
-                className="surface-card px-5 py-5 flex items-center gap-4"
+                className="surface-card p-3 sm:p-4 md:p-5 flex flex-col xl:flex-row items-start xl:items-center gap-2.5 sm:gap-3 md:gap-4"
               >
                 <div
-                  className={`h-12 w-12 shrink-0 rounded-2xl flex items-center justify-center ${card.tone}`}
+                  className={`h-9 w-9 sm:h-10 sm:w-10 md:h-12 md:w-12 shrink-0 rounded-xl sm:rounded-2xl flex items-center justify-center ${card.tone}`}
                 >
-                  <card.Icon size={20} />
+                  <card.Icon size={16} className="sm:w-4 sm:h-4 md:w-5 md:h-5" />
                 </div>
-                <div className="min-w-0">
-                  <p className="text-[10px] font-black uppercase tracking-[0.14em] text-text-muted">
+                <div className="min-w-0 w-full">
+                  <p className="text-[9px] md:text-[10px] font-black uppercase tracking-[0.14em] text-text-muted truncate">
                     {card.title}
                   </p>
                   <p
-                    className={`mt-1 text-[1.05rem] md:text-[1.18rem] font-black leading-none tracking-tight tabular-nums truncate ${card.valueTone || "text-text-main"}`}
+                    className={`mt-1 text-xs sm:text-sm md:text-[1.18rem] font-black leading-tight tracking-tight tabular-nums whitespace-nowrap truncate ${card.valueTone || "text-text-main"}`}
+                    title={card.value}
                   >
                     {card.value}
                   </p>
                   {card.footer ? (
                     <p
-                      className={`mt-1.5 text-[10px] font-bold uppercase tracking-wide ${card.footerTone || "text-text-muted"}`}
+                      className={`mt-1 text-[8px] sm:text-[9px] md:text-[10px] font-bold uppercase tracking-wide truncate ${card.footerTone || "text-text-muted"}`}
                     >
                       {card.footer}
                     </p>

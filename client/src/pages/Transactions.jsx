@@ -135,6 +135,12 @@ const Transactions = () => {
   ]);
 
   useEffect(() => {
+    const handlePortfolioChanged = () => fetchTransactions();
+    document.addEventListener("portfolio-changed", handlePortfolioChanged);
+    return () => document.removeEventListener("portfolio-changed", handlePortfolioChanged);
+  }, [fetchTransactions]);
+
+  useEffect(() => {
     const handleClickOutside = (event) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
         setActiveDropdown(null);
@@ -251,72 +257,76 @@ const Transactions = () => {
     <button
       onClick={() => setActiveDropdown(activeDropdown === id ? null : id)}
       className={cn(
-        "flex items-center gap-2 px-3 py-1.5 rounded-full border transition-all text-sm font-medium",
+        "w-full flex items-center justify-center gap-1 sm:gap-2 px-1.5 sm:px-3 py-1.5 rounded-full border transition-all text-xs font-medium",
         activeDropdown === id
-          ? "border-blue-500 text-blue-500 bg-blue-500/5"
+          ? "border-brand text-brand bg-brand/5"
           : "border-card-border text-text-muted hover:border-text-muted",
       )}
     >
-      <Icon size={16} />
-      <span className="text-xs font-bold">{label}</span>
-      <ChevronDown size={14} />
+      <Icon size={13} className="shrink-0" />
+      <span className="text-[10px] sm:text-xs font-bold truncate max-w-[65px] sm:max-w-none">{label}</span>
+      <ChevronDown size={11} className="shrink-0" />
     </button>
   );
 
   return (
     <div
-      className="space-y-8 pb-24 animate-in fade-in duration-700 font-sans"
+      className="space-y-6 sm:space-y-8 pb-32 animate-in fade-in duration-700 font-sans w-full max-w-full overflow-x-hidden"
       ref={dropdownRef}
     >
       {/* Premium Hero Section */}
-      <section className="relative overflow-hidden rounded-[2.5rem] bg-card border border-card-border shadow-2xl p-8 md:p-10 text-text-main flex flex-col md:flex-row items-center justify-between gap-8">
+      <section className="relative overflow-hidden rounded-3xl md:rounded-[2.5rem] bg-card border border-card-border shadow-2xl p-4 sm:p-7 md:p-10 text-text-main flex flex-col md:flex-row items-stretch md:items-center justify-between gap-5 md:gap-8 min-w-0 max-w-full">
         <div className="absolute top-0 right-0 w-64 h-64 bg-brand/5 rounded-full blur-[80px] pointer-events-none" />
         <div className="absolute bottom-0 left-0 w-64 h-64 bg-emerald-500/5 rounded-full blur-[80px] pointer-events-none" />
         
-        <div className="relative z-10">
+        <div className="relative z-10 min-w-0 max-w-full">
           <p className="text-[10px] font-black uppercase tracking-[0.24em] text-text-muted mb-2">
             Net Cash Flow Filtered
           </p>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <h2 className={cn(
-              "text-4xl md:text-5xl font-black tracking-tighter tabular-nums",
+              "text-2xl sm:text-4xl md:text-5xl font-black tracking-tighter tabular-nums truncate",
               (summary.income - summary.expense) >= 0 ? "text-emerald-500" : "text-rose-500"
             )}>
               {summary.income - summary.expense >= 0 ? "+" : ""}
               {formatRp(summary.income - summary.expense)}
             </h2>
           </div>
-          <p className="mt-3 text-xs font-bold text-text-muted flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-brand animate-pulse" />
-            {searchFiltered.length} transaksi ditampilkan {activeChips.length > 0 ? " (terfilter)" : ""}
+          <p className="mt-2 text-xs font-bold text-text-muted flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-brand animate-pulse shrink-0" />
+            <span className="truncate">{searchFiltered.length} transaksi ditampilkan {activeChips.length > 0 ? " (terfilter)" : ""}</span>
           </p>
         </div>
 
-        <div className="relative z-10 flex gap-4 md:gap-6 w-full md:w-auto">
-          <div className="bg-body/50 backdrop-blur-xl p-5 rounded-3xl border border-card-border/50 flex-1 md:w-48 shadow-lg shadow-black/5">
-            <div className="flex items-center gap-3 mb-2">
-              <div className="w-8 h-8 rounded-full bg-emerald-500/10 text-emerald-500 flex items-center justify-center">
-                <ArrowUpRight size={16} strokeWidth={3} />
+        <div className="relative z-10 grid grid-cols-2 gap-2.5 sm:gap-4 md:flex md:w-auto w-full min-w-0">
+          <div className="bg-body/50 backdrop-blur-xl p-3 sm:p-4 md:p-5 rounded-2xl md:rounded-3xl border border-card-border/50 flex-1 md:w-48 shadow-lg shadow-black/5 min-w-0">
+            <div className="flex items-center gap-2 sm:gap-3 mb-1.5 sm:mb-2">
+              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-emerald-500/10 text-emerald-500 flex items-center justify-center shrink-0">
+                <ArrowUpRight size={14} strokeWidth={3} className="sm:w-4 sm:h-4" />
               </div>
               <span className="text-[10px] font-black uppercase tracking-widest text-text-muted">In</span>
             </div>
-            <p className="text-xl font-black text-emerald-500 tabular-nums">{formatRp(summary.income)}</p>
+            <p className="text-xs sm:text-sm md:text-xl font-black text-emerald-500 tabular-nums whitespace-nowrap truncate leading-tight" title={formatRp(summary.income)}>
+              {formatRp(summary.income)}
+            </p>
           </div>
-          <div className="bg-body/50 backdrop-blur-xl p-5 rounded-3xl border border-card-border/50 flex-1 md:w-48 shadow-lg shadow-black/5">
-            <div className="flex items-center gap-3 mb-2">
-              <div className="w-8 h-8 rounded-full bg-rose-500/10 text-rose-500 flex items-center justify-center">
-                <ArrowDownRight size={16} strokeWidth={3} />
+          <div className="bg-body/50 backdrop-blur-xl p-3 sm:p-4 md:p-5 rounded-2xl md:rounded-3xl border border-card-border/50 flex-1 md:w-48 shadow-lg shadow-black/5 min-w-0">
+            <div className="flex items-center gap-2 sm:gap-3 mb-1.5 sm:mb-2">
+              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-rose-500/10 text-rose-500 flex items-center justify-center shrink-0">
+                <ArrowDownRight size={14} strokeWidth={3} className="sm:w-4 sm:h-4" />
               </div>
               <span className="text-[10px] font-black uppercase tracking-widest text-text-muted">Out</span>
             </div>
-            <p className="text-xl font-black text-rose-500 tabular-nums">{formatRp(summary.expense)}</p>
+            <p className="text-xs sm:text-sm md:text-xl font-black text-rose-500 tabular-nums whitespace-nowrap truncate leading-tight" title={formatRp(summary.expense)}>
+              {formatRp(summary.expense)}
+            </p>
           </div>
         </div>
       </section>
 
       {/* Floating Filters Bar */}
-      <section className="sticky top-20 z-30 bg-body/80 backdrop-blur-xl border border-card-border/50 rounded-full p-2 flex flex-col md:flex-row md:items-center gap-3 shadow-lg shadow-black/5">
-        <div className="flex-1 flex items-center gap-3 px-4 h-10 border-b md:border-b-0 md:border-r border-card-border/50">
+      <section className="sticky top-20 z-30 bg-body/80 backdrop-blur-xl border border-card-border/50 rounded-2xl md:rounded-full p-2 flex flex-col md:flex-row md:items-center gap-2.5 sm:gap-3 shadow-lg shadow-black/5 w-full max-w-full min-w-0">
+        <div className="flex-1 flex items-center gap-3 px-3 sm:px-4 h-10 border-b md:border-b-0 md:border-r border-card-border/50 min-w-0">
           <Search size={16} className="text-brand shrink-0" />
           <input
             type="text"
@@ -327,11 +337,11 @@ const Transactions = () => {
           />
         </div>
 
-        <div className="flex items-center gap-2 px-2 pb-2 md:pb-0 relative overflow-visible">
-          <div className="relative">
+        <div className="grid grid-cols-3 gap-1.5 sm:flex sm:items-center sm:gap-2 px-1 sm:px-2 pb-1 md:pb-0 relative w-full sm:w-auto">
+          <div className="relative min-w-0">
             <FilterButton id="type" icon={Filter} label={selectedTypeLabel} />
             {activeDropdown === "type" && (
-              <div className="absolute top-full left-0 mt-3 w-48 bg-card border border-card-border shadow-2xl rounded-2xl z-50 p-2 animate-in slide-in-from-top-2">
+              <div className="absolute top-full left-0 mt-3 w-44 sm:w-48 bg-card border border-card-border shadow-2xl rounded-2xl z-50 p-2 animate-in slide-in-from-top-2">
                 {["", "income", "expense"].map((t, i) => (
                   <button
                     key={i}
@@ -339,7 +349,7 @@ const Transactions = () => {
                       setFilterType(t);
                       setActiveDropdown(null);
                     }}
-                    className="w-full text-left px-4 py-2.5 rounded-xl text-xs font-bold text-text-main hover:bg-brand/10 hover:text-brand transition-colors"
+                    className="w-full text-left px-3 sm:px-4 py-2 rounded-xl text-xs font-bold text-text-main hover:bg-brand/10 hover:text-brand transition-colors"
                   >
                     {t === "" ? "Semua Tipe" : t === "income" ? "Pemasukan" : "Pengeluaran"}
                   </button>
@@ -348,16 +358,16 @@ const Transactions = () => {
             )}
           </div>
 
-          <div className="relative">
+          <div className="relative min-w-0">
             <FilterButton id="wallet" icon={CreditCard} label={selectedWalletName} />
             {activeDropdown === "wallet" && (
-              <div className="absolute top-full left-0 mt-3 w-56 bg-card border border-card-border shadow-2xl rounded-2xl z-50 p-2 animate-in slide-in-from-top-2">
+              <div className="absolute top-full left-1/2 -translate-x-1/2 md:left-0 md:translate-x-0 mt-3 w-52 sm:w-56 bg-card border border-card-border shadow-2xl rounded-2xl z-50 p-2 animate-in slide-in-from-top-2">
                 <button
                   onClick={() => {
                     setFilterWallet("");
                     setActiveDropdown(null);
                   }}
-                  className="w-full text-left px-4 py-2.5 rounded-xl text-xs font-bold text-text-main hover:bg-brand/10 hover:text-brand transition-colors"
+                  className="w-full text-left px-3 sm:px-4 py-2 rounded-xl text-xs font-bold text-text-main hover:bg-brand/10 hover:text-brand transition-colors"
                 >
                   Semua Dompet
                 </button>
@@ -368,7 +378,7 @@ const Transactions = () => {
                       setFilterWallet(w.id);
                       setActiveDropdown(null);
                     }}
-                    className="w-full text-left px-4 py-2.5 rounded-xl text-xs font-bold text-text-main hover:bg-brand/10 hover:text-brand transition-colors"
+                    className="w-full text-left px-3 sm:px-4 py-2 rounded-xl text-xs font-bold text-text-main hover:bg-brand/10 hover:text-brand transition-colors truncate"
                   >
                     {w.name}
                   </button>
@@ -474,32 +484,32 @@ const Transactions = () => {
                   return (
                     <div
                       key={t.id}
-                      className="group relative flex items-center gap-4 p-4 md:p-5 bg-card hover:bg-card-hover border border-card-border rounded-3xl transition-all shadow-[0_4px_20px_-10px_rgba(0,0,0,0.1)] hover:shadow-xl overflow-visible"
+                      className="group relative flex items-center gap-3 sm:gap-4 p-3.5 sm:p-4 md:p-5 bg-card hover:bg-card-hover border border-card-border rounded-2xl sm:rounded-3xl transition-all shadow-[0_4px_20px_-10px_rgba(0,0,0,0.1)] hover:shadow-xl overflow-visible"
                     >
                       <div className={cn(
-                        "w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 shadow-inner",
+                        "w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl flex items-center justify-center shrink-0 shadow-inner",
                         isIncome ? "bg-gradient-to-br from-emerald-400 to-emerald-600 text-white" : "bg-gradient-to-br from-rose-400 to-rose-600 text-white"
                       )}>
-                        {isIncome ? <ArrowUpRight size={22} strokeWidth={3} /> : <ArrowDownRight size={22} strokeWidth={3} />}
+                        {isIncome ? <ArrowUpRight size={18} strokeWidth={3} className="sm:w-5 sm:h-5" /> : <ArrowDownRight size={18} strokeWidth={3} className="sm:w-5 sm:h-5" />}
                       </div>
 
-                      <div className="flex-1 min-w-0">
-                        <h4 className="text-sm md:text-base font-black text-text-main truncate mb-0.5">
+                      <div className="flex-1 min-w-0 pr-1">
+                        <h4 className="text-xs sm:text-sm md:text-base font-black text-text-main line-clamp-2 mb-0.5">
                           {t.description || "Tanpa deskripsi"}
                         </h4>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider bg-body px-2 py-0.5 rounded-md">
+                        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                          <span className="text-[9px] sm:text-[10px] font-bold text-text-muted uppercase tracking-wider bg-body px-1.5 sm:px-2 py-0.5 rounded-md truncate max-w-[90px] sm:max-w-none">
                             {t.category || "Umum"}
                           </span>
-                          <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider flex items-center gap-1">
-                            <CreditCard size={10} /> {t.wallet_name || "Cash"}
+                          <span className="text-[9px] sm:text-[10px] font-bold text-text-muted uppercase tracking-wider flex items-center gap-1 truncate max-w-[110px] sm:max-w-none">
+                            <CreditCard size={10} className="shrink-0" /> <span className="truncate">{t.wallet_name || "Cash"}</span>
                           </span>
                         </div>
                       </div>
 
                       <div className="flex flex-col items-end shrink-0 gap-1">
                         <span className={cn(
-                          "text-base md:text-lg font-black tabular-nums",
+                          "text-sm sm:text-base md:text-lg font-black tabular-nums whitespace-nowrap",
                           isIncome ? "text-emerald-500" : "text-rose-500"
                         )}>
                           {isIncome ? "+" : ""}{formatRp(t.amount)}
@@ -509,7 +519,7 @@ const Transactions = () => {
                         <div className="relative">
                           <button
                             onClick={() => setActiveDropdown(activeDropdown === t.id ? null : t.id)}
-                            className="p-1.5 text-text-muted hover:text-text-main bg-body hover:bg-card-border rounded-lg transition-colors"
+                            className="p-1 sm:p-1.5 text-text-muted hover:text-text-main bg-body hover:bg-card-border rounded-lg transition-colors"
                           >
                             <MoreVertical size={14} />
                           </button>

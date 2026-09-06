@@ -390,12 +390,38 @@ async function getWalletCandidates(userId, payload) {
   return candidates.sort((a, b) => b.confidence - a.confidence);
 }
 
+async function generateWithGeminiFast(genAI, parts, jsonMode = false) {
+  const baseConfig = {
+    temperature: 0.1,
+    maxOutputTokens: 500,
+  };
+  if (jsonMode) {
+    baseConfig.responseMimeType = "application/json";
+  }
+
+  try {
+    const fastModel = genAI.getGenerativeModel({
+      model: "gemini-flash-lite-latest",
+      generationConfig: baseConfig,
+    });
+    const result = await fastModel.generateContent(parts);
+    return result.response.text();
+  } catch (err) {
+    console.warn("[Gemini] gemini-flash-lite-latest fallback ke gemini-3.5-flash:", err.message);
+    const fallbackModel = genAI.getGenerativeModel({
+      model: "gemini-3.5-flash",
+      generationConfig: baseConfig,
+    });
+    const result = await fallbackModel.generateContent(parts);
+    return result.response.text();
+  }
+}
+
 async function chooseWalletByLlm(payload, candidates) {
   const key = String(process.env.GEMINI_API_KEY || "").trim();
   if (!key || !candidates.length) return null;
 
   const genAI = new GoogleGenerativeAI(key);
-  const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" });
 
   const prompt = [
     "Pilih SATU dompet terbaik untuk transaksi ini dari daftar kandidat.",
@@ -407,8 +433,8 @@ async function chooseWalletByLlm(payload, candidates) {
   ].join("\n");
 
   try {
-    const result = await model.generateContent([prompt]);
-    const raw = String(result.response.text() || "")
+    const rawText = await generateWithGeminiFast(genAI, [prompt], true);
+    const raw = String(rawText || "")
       .replace(/```json|```/g, "")
       .trim();
     const parsed = JSON.parse(raw);
@@ -2426,96 +2452,251 @@ app.delete(
 // ==========================================
 app.post("/api/chat", async (req, res) => {
   try {
-    const { message } = req.body;
-    if (!message) {
-      return res.status(400).json({ error: "Pesan tidak boleh kosong" });
-    }
+    const { message, history = [], pendingTx, walletId: reqWalletId, walletName: reqWalletName } = req.body;
 
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
       return res.status(500).json({ error: "GEMINI_API_KEY belum dikonfigurasi di server." });
     }
 
-    const genAI = new GoogleGenerativeAI(apiKey);
-    const model = genAI.getGenerativeModel({ model: "gemini-flash-latest" });
-
+    const userId = 1; // Default user
     const today = new Date().toISOString().split("T")[0];
-    const systemInstruction = `Kamu adalah asisten keuangan eksekutif. Ekstrak data transaksi keuangan dari teks. 
-Tanggal otomatis sistem hari ini: ${today}.
-Jika input sama sekali tidak mengandung informasi keuangan atau tidak relevan, JANGAN MENGARANG DATA. Kembalikan JSON persis seperti ini: {"error": "Input ini tidak mengandung informasi transaksi keuangan yang bisa saya catat."}
 
-Jika valid, kembalikan JSON MURNI TANPA MARKDOWN:
-{ 
-  "type": "expense" atau "income", 
-  "amount": angka (tanpa titik koma), 
-  "category": "Makanan/Transportasi/Belanja/Hiburan/Kesehatan/Listrik/Gaji/Lainnya", 
-  "wallet_name": "Nama dompet yang paling cocok", 
-  "date": "YYYY-MM-DD", 
-  "description": "ringkasan singkat" 
-}`;
+    // Ambil data dompet aktif pengguna
+    const [walletRows] = await db.query(
+      "SELECT id, name, balance FROM wallets WHERE user_id = ? AND is_active = 1",
+      [userId]
+    );
+    const totalBalance = walletRows.reduce((sum, w) => sum + Number(w.balance || 0), 0);
+    const walletContext = walletRows.map(w => `${w.name}: Rp ${Number(w.balance).toLocaleString("id-ID")}`).join(", ");
+    const availableWalletNames = walletRows.map(w => w.name);
 
-    const promptText = `Pesan Pengguna: "${message}"`;
-    const result = await model.generateContent([systemInstruction, promptText]);
-    const rawText = result.response.text();
+    // ========================================================
+    // FAST PATH: Konfirmasi dompet untuk transaksi pending
+    // (Bisa dari klik tombol dompet atau ketik nama dompet)
+    // ========================================================
+    if (pendingTx && Number(pendingTx.amount) > 0) {
+      let targetWallet = null;
+      if (reqWalletId) {
+        targetWallet = walletRows.find(w => w.id === Number(reqWalletId));
+      } else if (reqWalletName) {
+        targetWallet = walletRows.find(w => w.name.toLowerCase() === reqWalletName.toLowerCase());
+      } else if (message) {
+        const cleanMsg = message.toLowerCase().trim();
+        targetWallet = walletRows.find(w => 
+          cleanMsg === w.name.toLowerCase() ||
+          cleanMsg.includes(w.name.toLowerCase()) ||
+          w.name.toLowerCase().includes(cleanMsg)
+        );
+      }
+
+      if (targetWallet) {
+        const amount = Number(pendingTx.amount || 0);
+        const txDate = pendingTx.date || today;
+        const txCategory = pendingTx.category || "Lainnya";
+        const txDesc = pendingTx.description || "Transaksi via AI Chat";
+        const txType = pendingTx.type === "income" ? "income" : "expense";
+
+        await db.query(
+          `INSERT INTO transactions (user_id, wallet_id, type, amount, category, description, transaction_date) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          [userId, targetWallet.id, txType, amount, txCategory, txDesc, txDate]
+        );
+
+        await db.query(
+          txType === "expense"
+            ? "UPDATE wallets SET balance = balance - ? WHERE id = ?"
+            : "UPDATE wallets SET balance = balance + ? WHERE id = ?",
+          [amount, targetWallet.id]
+        );
+
+        const emoji = txType === "expense" ? "🔴" : "🟢";
+        const typeLabel = txType === "expense" ? "Pengeluaran" : "Pemasukan";
+
+        return res.json({
+          success: true,
+          isTransaction: true,
+          message: `✅ Berhasil dicatat!\n\n${emoji} **${typeLabel}**\n📝 ${txDesc}\n💰 Rp ${amount.toLocaleString("id-ID")}\n💳 ${targetWallet.name}\n📅 ${txDate}`
+        });
+      }
+    }
+
+    if (!message) {
+      return res.status(400).json({ error: "Pesan tidak boleh kosong" });
+    }
+
+    const genAI = new GoogleGenerativeAI(apiKey);
+
+    const historyText = Array.isArray(history) && history.length > 0
+      ? "Riwayat Percakapan Sebelumnya:\n" + history.slice(-6).map(h => `${h.type === 'user' ? 'User' : 'AI'}: ${h.text}`).join("\n") + "\n"
+      : "";
+
+    const systemInstruction = `Kamu adalah AI Assistant keuangan pribadi cerdas dan ramah di aplikasi AIFinance.
+Tanggal sistem hari ini: ${today}.
+Data Keuangan Pengguna:
+- Total Saldo: Rp ${totalBalance.toLocaleString("id-ID")}
+- Daftar Dompet Tersedia: [${availableWalletNames.join(", ")}]
+- Rincian Saldo: ${walletContext || "Belum ada dompet"}
+
+ATURAN UTAMA:
+1. PENCATATAN TRANSAKSI:
+   - Jika pengguna ingin mencatat pengeluaran/pemasukan (misal: "beli kopi 25rb", "bensin 30000", "gaji 5jt"):
+     a. Periksa apakah pengguna MENYEBUTKAN nama dompet yang cocok dengan Daftar Dompet Tersedia: [${availableWalletNames.join(", ")}].
+     b. JIKA DOMPET DISEBUTKAN DAN JELAS:
+        Kembalikan JSON murni:
+        {
+          "action": "transaction",
+          "type": "expense" atau "income",
+          "amount": angka murni,
+          "category": "Makanan/Transportasi/Belanja/Hiburan/Kesehatan/Tagihan/Gaji/Investasi/Lainnya",
+          "wallet_name": "Nama dompet yang cocok dari daftar",
+          "date": "${today}",
+          "description": "keterangan transaksi"
+        }
+     c. JIKA PENGGUNA TIDAK MENYEBUTKAN DOMPET:
+        JANGAN ASAL MEMILIH DOMPET! Pengguna HARUS dikonfirmasi terlebih dahulu.
+        Kembalikan JSON murni:
+        {
+          "action": "need_wallet",
+          "type": "expense" atau "income",
+          "amount": angka murni,
+          "category": "kategori",
+          "description": "keterangan singkat",
+          "reply": "Ingin dicatat ke dompet yang mana, bang? Pilihan: ${availableWalletNames.join(", ")}"
+        }
+
+2. JIKA PENGGUNA MENJAWAB PILIHAN DOMPET DARI PERCAKAPAN SEBELUMNYA (misal sebelumnya ditanya dompet, lalu user jawab "BCA" atau "pakai Seabank"):
+   Kembalikan format "transaction" lengkap dengan menggabungkan nominal/deskripsi dari riwayat dan dompet yang dipilih user.
+
+3. TANYA JAWAB / CEK SALDO / KONSULTASI / GREETING:
+   Kembalikan JSON murni:
+   {
+     "action": "chat",
+     "reply": "Jawaban kamu yang ramah, solutif, dan ringkas sesuai data keuangan pengguna."
+   }
+
+KEMBALIKAN HANYA JSON MURNI TANPA MARKDOWN.`;
+
+    const promptParts = [systemInstruction];
+    if (historyText) promptParts.push(historyText);
+    promptParts.push(`Pesan Baru Pengguna: "${message}"`);
+
+    const rawText = await generateWithGeminiFast(genAI, promptParts, true);
     
     let parsedData;
     try {
-      parsedData = JSON.parse(rawText.replace(/```json|```/g, "").trim());
+      parsedData = JSON.parse(String(rawText || "").replace(/```json|```/g, "").trim());
     } catch (e) {
-      return res.status(500).json({ error: "AI mengembalikan format yang tidak dikenali." });
+      return res.json({
+        success: true,
+        isTransaction: false,
+        message: String(rawText || "").replace(/```json|```/g, "").trim()
+      });
     }
 
-    if (parsedData.error) {
-      return res.json({ success: false, message: parsedData.error });
+    // Jika pengguna perlu memilih dompet
+    if (parsedData.action === "need_wallet") {
+      return res.json({
+        success: true,
+        isTransaction: false,
+        needWallet: true,
+        pendingTx: {
+          type: parsedData.type || "expense",
+          amount: Number(parsedData.amount || 0),
+          category: parsedData.category || "Lainnya",
+          description: parsedData.description || message,
+          date: today,
+        },
+        availableWallets: walletRows.map(w => ({
+          id: w.id,
+          name: w.name,
+          balance: Number(w.balance || 0),
+        })),
+        message: parsedData.reply || `Ingin dicatat ke dompet yang mana, bang? Silakan pilih dompet Anda:`
+      });
     }
 
-    const userId = 1; // Default for now
-    
-    // Find or create wallet
-    let walletId = null;
-    let finalWalletName = parsedData.wallet_name || "Cash/Tunai";
-    
-    if (parsedData.wallet_name) {
-      const [walletRows] = await db.query(
-        "SELECT id, name FROM wallets WHERE user_id = ? AND name LIKE ? LIMIT 1",
-        [userId, `%${parsedData.wallet_name}%`]
-      );
-      if (walletRows.length > 0) {
-        walletId = walletRows[0].id;
-        finalWalletName = walletRows[0].name;
+    // Jika mode percakapan / tanya-jawab
+    if (parsedData.action === "chat" || parsedData.reply) {
+      return res.json({
+        success: true,
+        isTransaction: false,
+        message: parsedData.reply || "Ada yang bisa saya bantu terkait keuangan Anda?"
+      });
+    }
+
+    // Jika transaksi lengkap dengan dompet
+    if (parsedData.action === "transaction" && parsedData.amount) {
+      let walletId = null;
+      let finalWalletName = parsedData.wallet_name || "";
+      
+      if (finalWalletName && walletRows.length > 0) {
+        const found = walletRows.find(w => 
+          w.name.toLowerCase() === finalWalletName.toLowerCase() ||
+          w.name.toLowerCase().includes(finalWalletName.toLowerCase()) ||
+          finalWalletName.toLowerCase().includes(w.name.toLowerCase())
+        );
+        if (found) {
+          walletId = found.id;
+          finalWalletName = found.name;
+        }
       }
-    }
-    
-    if (!walletId) {
-      const [newWallet] = await db.query(
-        "INSERT INTO wallets (user_id, name, balance, is_active) VALUES (?, ?, 0, 1)",
-        [userId, finalWalletName]
+      
+      // JIKA DOMPET BELUM JELAS ATAU TIDAK DITEMUKAN, MAKESURE DULU! JANGAN ASAL CATAT!
+      if (!walletId) {
+        return res.json({
+          success: true,
+          isTransaction: false,
+          needWallet: true,
+          pendingTx: {
+            type: parsedData.type || "expense",
+            amount: Number(parsedData.amount || 0),
+            category: parsedData.category || "Lainnya",
+            description: parsedData.description || message,
+            date: parsedData.date || today,
+          },
+          availableWallets: walletRows.map(w => ({
+            id: w.id,
+            name: w.name,
+            balance: Number(w.balance || 0),
+          })),
+          message: `Ingin dicatat ke dompet yang mana, bang? Pilihan dompet Anda: ${availableWalletNames.join(", ")}`
+        });
+      }
+
+      const amount = Number(parsedData.amount || 0);
+      const txDate = parsedData.date || today;
+      const txCategory = parsedData.category || "Lainnya";
+      const txDesc = parsedData.description || "Transaksi via AI Chat";
+      const txType = parsedData.type === "income" ? "income" : "expense";
+      
+      // Insert transaction
+      await db.query(
+        `INSERT INTO transactions (user_id, wallet_id, type, amount, category, description, transaction_date) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [userId, walletId, txType, amount, txCategory, txDesc, txDate]
       );
-      walletId = newWallet.insertId;
+      
+      // Update wallet balance
+      await db.query(
+        txType === "expense"
+          ? "UPDATE wallets SET balance = balance - ? WHERE id = ?"
+          : "UPDATE wallets SET balance = balance + ? WHERE id = ?",
+        [amount, walletId]
+      );
+
+      const emoji = txType === "expense" ? "🔴" : "🟢";
+      const typeLabel = txType === "expense" ? "Pengeluaran" : "Pemasukan";
+      
+      return res.json({
+        success: true,
+        isTransaction: true,
+        message: `✅ Berhasil dicatat!\n\n${emoji} **${typeLabel}**\n📝 ${txDesc}\n💰 Rp ${amount.toLocaleString("id-ID")}\n💳 ${finalWalletName}\n📅 ${txDate}`
+      });
     }
 
-    const amount = Number(parsedData.amount || 0);
-    
-    // Insert transaction
-    await db.query(
-      `INSERT INTO transactions (user_id, wallet_id, type, amount, category, description, transaction_date) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [userId, walletId, parsedData.type, amount, parsedData.category, parsedData.description, parsedData.date]
-    );
-    
-    // Update wallet balance
-    await db.query(
-      parsedData.type === "expense"
-        ? "UPDATE wallets SET balance = balance - ? WHERE id = ?"
-        : "UPDATE wallets SET balance = balance + ? WHERE id = ?",
-      [amount, walletId]
-    );
-
-    const emoji = parsedData.type === "expense" ? "🔴" : "🟢";
-    const typeLabel = parsedData.type === "expense" ? "Pengeluaran" : "Pemasukan";
-    
     return res.json({
       success: true,
-      message: `✅ Berhasil dicatat!\n\n${emoji} **${typeLabel}**\n📝 ${parsedData.description}\n💰 Rp ${amount.toLocaleString("id-ID")}\n💳 ${finalWalletName}\n📅 ${parsedData.date}`
+      isTransaction: false,
+      message: "Saya siap membantu mencatat transaksi atau menjawab pertanyaan seputar keuangan Anda!"
     });
 
   } catch (error) {

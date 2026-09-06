@@ -429,7 +429,7 @@ const Assets = () => {
       </div>
 
       {/* Main Portfolio Value Card */}
-      <section className="relative overflow-hidden rounded-[2.5rem] brand-gradient p-8 md:p-12 text-white shadow-[0_24px_60px_-20px_rgba(79,70,229,0.7)] group">
+      <section className="relative overflow-hidden rounded-3xl md:rounded-[2.5rem] brand-gradient p-5 sm:p-8 md:p-12 text-white shadow-[0_24px_60px_-20px_rgba(79,70,229,0.7)] group">
         <div className="absolute -top-16 -right-10 w-72 h-72 rounded-full bg-white/15 blur-3xl animate-float-slow" />
         <div className="absolute -bottom-24 -left-16 w-72 h-72 rounded-full bg-cyan-300/20 blur-3xl" />
         <div className="relative z-10 flex flex-col md:flex-row justify-between items-center gap-6">
@@ -437,10 +437,10 @@ const Assets = () => {
             <p className="text-[10px] font-bold text-white/75 uppercase tracking-[0.2em] mb-2 font-mono">
               Total Portfolio Value
             </p>
-            <h2 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl xl:text-8xl font-black tracking-tighter leading-tight break-words tabular-nums">
+            <h2 className="text-3xl sm:text-5xl md:text-6xl lg:text-7xl xl:text-8xl font-black tracking-tighter leading-tight break-words tabular-nums">
               {formatRp(totalPortfolioValue)}
             </h2>
-            <p className="text-sm text-white/75 font-medium mt-3 max-w-xl break-words">
+            <p className="text-xs sm:text-sm text-white/75 font-medium mt-2.5 sm:mt-3 max-w-xl break-words">
               Gabungan aset pasar yang bergerak otomatis dan aset statis yang
               mengikuti perjanjian atau pencairan.
             </p>
@@ -571,7 +571,7 @@ const Assets = () => {
                         </p>
                       </div>
                     </div>
-                    <div className="flex gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <div className="flex gap-1.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                       <button
                         onClick={() => {
                           setActiveAsset(asset);
@@ -623,7 +623,7 @@ const Assets = () => {
                             ? "Market Value"
                             : "Contract Value"}
                         </p>
-                        <h4 className="text-xl font-black text-text-main tracking-tighter leading-none">
+                        <h4 className="text-lg sm:text-xl font-black text-text-main tracking-tighter leading-none whitespace-nowrap tabular-nums">
                           {formatRp(currentVal)}
                         </h4>
                       </div>
@@ -662,45 +662,45 @@ const Assets = () => {
 
       {/* Investment Modal — Redesigned with Price Source Tabs */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3.5 sm:p-4">
           <div
             className="absolute inset-0 bg-black/60 backdrop-blur-md animate-in fade-in"
             onClick={() => setIsModalOpen(false)}
           />
-          <div className="relative w-full max-w-lg bg-card border border-card-border rounded-[2.5rem] shadow-2xl overflow-hidden animate-in zoom-in-95">
+          <div className="relative w-full max-w-md sm:max-w-lg bg-card border border-card-border rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden animate-in zoom-in-95 max-h-[90vh] flex flex-col">
             {/* Header */}
-            <div className="px-10 pt-10 pb-6 flex justify-between items-center border-b border-card-border">
+            <div className="px-4 py-3 sm:px-6 sm:py-4 md:py-5 flex justify-between items-center border-b border-card-border shrink-0">
               <div>
-                <h2 className="text-2xl font-black text-text-main tracking-tighter">
+                <h2 className="text-base sm:text-xl font-black text-text-main tracking-tight">
                   Tambah Aset
                 </h2>
-                <p className="text-[11px] text-text-muted font-bold uppercase tracking-widest mt-1">
+                <p className="text-[10px] sm:text-xs text-text-muted font-bold uppercase tracking-wider">
                   Pilih sumber harga aset Anda
                 </p>
               </div>
               <button
                 onClick={() => setIsModalOpen(false)}
-                className="p-2 text-text-muted hover:text-text-main transition-colors"
+                className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-lg sm:rounded-xl bg-body/50 text-text-muted hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
               >
-                <X size={24} />
+                <X size={16} />
               </button>
             </div>
 
             <form
               onSubmit={handleSubmit}
-              className="p-10 space-y-6 max-h-[70vh] overflow-y-auto custom-scrollbar"
+              className="p-3.5 sm:p-6 md:p-7 space-y-3 sm:space-y-4 overflow-y-auto flex-1 custom-scrollbar"
             >
               {/* Tab Switcher */}
-              <div className="flex gap-2 p-1.5 bg-slate-500/5 rounded-2xl border border-card-border">
+              <div className="flex gap-1 sm:gap-2 p-1 sm:p-1.5 bg-slate-500/5 rounded-xl sm:rounded-2xl border border-card-border">
                 <button type="button" onClick={() => { setPriceSource('api'); setTicker(''); setName(''); setSelectedTickerInfo(null); }}
-                  className={cn('flex-1 py-3.5 px-4 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-2',
-                    priceSource === 'api' ? 'bg-[#5B4CF7] text-white shadow-lg shadow-[#5B4CF7]/25' : 'text-text-muted hover:text-text-main')}>
-                  <RefreshCw size={14} /> Harga Otomatis
+                  className={cn('flex-1 py-1.5 sm:py-2.5 px-2 sm:px-4 rounded-lg sm:rounded-xl text-[11px] sm:text-xs md:text-sm font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 sm:gap-2',
+                    priceSource === 'api' ? 'bg-[#5B4CF7] text-white shadow-md shadow-[#5B4CF7]/25' : 'text-text-muted hover:text-text-main')}>
+                  <RefreshCw size={13} className="shrink-0" /> <span className="truncate">Harga Otomatis</span>
                 </button>
                 <button type="button" onClick={() => { setPriceSource('manual'); setTicker(''); setSelectedTickerInfo(null); }}
-                  className={cn('flex-1 py-3.5 px-4 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-2',
-                    priceSource === 'manual' ? 'bg-[#5B4CF7] text-white shadow-lg shadow-[#5B4CF7]/25' : 'text-text-muted hover:text-text-main')}>
-                  <MapPin size={14} /> Harga Manual
+                  className={cn('flex-1 py-1.5 sm:py-2.5 px-2 sm:px-4 rounded-lg sm:rounded-xl text-[11px] sm:text-xs md:text-sm font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 sm:gap-2',
+                    priceSource === 'manual' ? 'bg-[#5B4CF7] text-white shadow-md shadow-[#5B4CF7]/25' : 'text-text-muted hover:text-text-main')}>
+                  <MapPin size={13} className="shrink-0" /> <span className="truncate">Harga Manual</span>
                 </button>
               </div>
 
@@ -708,33 +708,33 @@ const Assets = () => {
                 /* ========== TAB: HARGA OTOMATIS (API) ========== */
                 <>
                   {/* Ticker Search */}
-                  <div className="space-y-2">
-                    <label className="text-[11px] font-black text-text-muted uppercase tracking-widest ml-1">
-                      Cari Saham, Crypto, Reksadana, ETF, Forex...
+                  <div>
+                    <label className="text-[10px] sm:text-xs font-bold text-text-muted uppercase tracking-wider mb-1 sm:mb-1.5 block">
+                      Cari Saham, Kripto, ETF, Forex
                     </label>
                     <div className="relative">
-                      <Search size={16} className="absolute left-5 top-1/2 -translate-y-1/2 text-text-muted" />
+                      <Search size={15} className="absolute left-3 sm:left-3.5 top-1/2 -translate-y-1/2 text-text-muted" />
                       <input
                         type="text"
-                        placeholder="Ketik BBCA, Bitcoin, Gold..."
+                        placeholder="Ketik BBCA, BTC, Gold..."
                         value={ticker}
                         autoFocus
                         onFocus={() => { if (tickerSuggestions.length > 0) setShowTickerSuggestions(true); }}
                         onBlur={() => { setTimeout(() => setShowTickerSuggestions(false), 200); }}
                         onChange={(e) => { setTicker(e.target.value.toUpperCase()); setSelectedTickerInfo(null); }}
-                        className="w-full bg-slate-500/5 border border-card-border rounded-2xl pl-12 pr-6 py-4 outline-none text-sm font-bold text-text-main focus:border-[#5B4CF7] transition-colors"
+                        className="w-full bg-slate-500/5 border border-card-border rounded-xl sm:rounded-2xl pl-9 sm:pl-10 pr-3 sm:pr-4 py-2 sm:py-3 outline-none text-xs sm:text-sm font-bold text-text-main focus:border-[#5B4CF7] transition-colors"
                       />
 
                       {showTickerSuggestions && ticker.trim() && (
-                        <div className="absolute z-30 left-0 right-0 mt-2 max-h-60 overflow-y-auto rounded-2xl border border-card-border bg-card shadow-2xl p-2 space-y-0.5">
+                        <div className="absolute z-30 left-0 right-0 mt-1 max-h-52 overflow-y-auto rounded-xl sm:rounded-2xl border border-card-border bg-card shadow-2xl p-1.5 space-y-0.5">
                           {isSearchingTicker && (
-                            <div className="flex items-center gap-2 px-4 py-3">
-                              <RefreshCw size={14} className="animate-spin text-[#5B4CF7]" />
-                              <p className="text-xs text-text-muted font-semibold">Mencari...</p>
+                            <div className="flex items-center gap-2 px-3 py-2 sm:py-2.5">
+                              <RefreshCw size={12} className="animate-spin text-[#5B4CF7]" />
+                              <p className="text-xs sm:text-sm text-text-muted font-semibold">Mencari...</p>
                             </div>
                           )}
                           {!isSearchingTicker && tickerSuggestions.length === 0 && (
-                            <p className="px-4 py-3 text-xs text-text-muted font-semibold">Tidak ditemukan. Coba kata kunci lain.</p>
+                            <p className="px-3 py-2 text-xs sm:text-sm text-text-muted font-semibold">Tidak ditemukan. Coba kata kunci lain.</p>
                           )}
                           {!isSearchingTicker && tickerSuggestions.map((item) => (
                             <button
@@ -748,16 +748,16 @@ const Assets = () => {
                                 setSelectedTickerInfo({ symbol: sym, name: item.name, exchange: item.exchange || 'Market' });
                                 setShowTickerSuggestions(false);
                               }}
-                              className="w-full text-left px-4 py-3 rounded-xl hover:bg-[#5B4CF7]/5 transition-colors flex items-center gap-3 group"
+                              className="w-full text-left px-3 py-2 sm:py-2.5 rounded-lg sm:rounded-xl hover:bg-[#5B4CF7]/5 transition-colors flex items-center gap-2.5 group"
                             >
-                              <div className="w-9 h-9 rounded-xl bg-[#5B4CF7]/10 flex items-center justify-center shrink-0">
-                                <span className="text-[10px] font-black text-[#5B4CF7]">{String(item.symbol).substring(0,3)}</span>
+                              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#5B4CF7]/10 flex items-center justify-center shrink-0">
+                                <span className="text-[9px] sm:text-[10px] font-black text-[#5B4CF7]">{String(item.symbol).substring(0,3)}</span>
                               </div>
                               <div className="min-w-0 flex-1">
-                                <p className="text-sm font-black text-text-main truncate">{item.symbol}</p>
-                                <p className="text-[11px] text-text-muted font-semibold truncate">{item.name}</p>
+                                <p className="text-xs sm:text-sm font-black text-text-main truncate">{item.symbol}</p>
+                                <p className="text-[10px] sm:text-xs text-text-muted font-medium truncate">{item.name}</p>
                               </div>
-                              <span className="text-[9px] font-bold text-[#5B4CF7] bg-[#5B4CF7]/10 px-2 py-1 rounded-lg uppercase shrink-0">
+                              <span className="text-[8px] sm:text-[9px] font-bold text-[#5B4CF7] bg-[#5B4CF7]/10 px-1.5 sm:px-2 py-0.5 rounded uppercase shrink-0">
                                 {item.exchange || 'Market'}
                               </span>
                             </button>
@@ -769,78 +769,74 @@ const Assets = () => {
 
                   {/* Asset Info Card — shown when ticker selected */}
                   {selectedTickerInfo && (
-                    <div className="bg-[#5B4CF7]/5 border border-[#5B4CF7]/15 rounded-2xl p-5">
-                      <div className="flex items-center gap-3 mb-2">
-                        <div className="w-10 h-10 rounded-xl bg-[#5B4CF7]/15 flex items-center justify-center">
-                          <span className="text-xs font-black text-[#5B4CF7]">{String(selectedTickerInfo.symbol).substring(0,4)}</span>
+                    <div className="bg-[#5B4CF7]/5 border border-[#5B4CF7]/15 rounded-xl sm:rounded-2xl p-3 sm:p-4">
+                      <div className="flex items-center gap-2.5 sm:gap-3">
+                        <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-[#5B4CF7]/15 flex items-center justify-center shrink-0">
+                          <span className="text-[10px] sm:text-xs font-black text-[#5B4CF7]">{String(selectedTickerInfo.symbol).substring(0,4)}</span>
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="font-black text-text-main text-sm truncate">{selectedTickerInfo.symbol}</p>
-                          <p className="text-[11px] text-text-muted font-semibold truncate">{selectedTickerInfo.name}</p>
+                          <p className="font-black text-text-main text-xs sm:text-sm truncate">{selectedTickerInfo.symbol}</p>
+                          <p className="text-[10px] sm:text-xs text-text-muted font-medium truncate">{selectedTickerInfo.name}</p>
                         </div>
-                        <span className="text-[9px] font-black text-[#5B4CF7] bg-[#5B4CF7]/10 px-3 py-1.5 rounded-full uppercase tracking-wider">
+                        <span className="text-[8px] sm:text-[9px] font-black text-[#5B4CF7] bg-[#5B4CF7]/10 px-2 sm:px-2.5 py-0.5 rounded-full uppercase shrink-0">
                           {selectedTickerInfo.exchange}
                         </span>
-                      </div>
-                      <div className="flex items-center gap-2 mt-3">
-                        <div className="w-2 h-2 bg-emerald-400 rounded-full animate-pulse"></div>
-                        <p className="text-[10px] font-bold text-emerald-500">Harga akan update otomatis mengikuti pasar</p>
                       </div>
                     </div>
                   )}
 
                   {/* Nama Aset */}
-                  <div className="space-y-2">
-                    <label className="text-[11px] font-black text-text-muted uppercase tracking-widest ml-1">Nama Aset</label>
+                  <div>
+                    <label className="text-[10px] sm:text-xs font-bold text-text-muted uppercase tracking-wider mb-1 sm:mb-1.5 block">Nama Aset</label>
                     <input type="text" placeholder="Otomatis terisi, atau ubah manual" value={name} onChange={(e) => setName(e.target.value)}
-                      className="w-full bg-slate-500/5 border border-card-border rounded-2xl px-6 py-4 outline-none font-bold text-text-main focus:border-[#5B4CF7]" />
+                      className="w-full bg-slate-500/5 border border-card-border rounded-xl sm:rounded-2xl px-3 sm:px-4 py-2 sm:py-2.5 outline-none font-bold text-xs sm:text-sm text-text-main focus:border-[#5B4CF7]" />
                   </div>
 
-                  {/* Jumlah & Harga Beli */}
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <label className="text-[11px] font-black text-text-muted uppercase tracking-widest ml-1">Jumlah</label>
-                      <input type="number" step="any" value={quantity} onChange={(e) => setQuantity(e.target.value)} required
-                        className="w-full bg-slate-500/5 border border-card-border rounded-2xl px-6 py-4 outline-none font-bold text-text-main focus:border-[#5B4CF7]" />
-                    </div>
-                    <div className="space-y-2">
-                      <label className="text-[11px] font-black text-text-muted uppercase tracking-widest ml-1">Harga Beli / Unit</label>
-                      <input type="number" step="any" value={purchasePrice} onChange={(e) => setPurchasePrice(e.target.value)} required placeholder="Per unit"
-                        className="w-full bg-slate-500/5 border border-card-border rounded-2xl px-6 py-4 outline-none font-bold text-text-main focus:border-[#5B4CF7]" />
+                  {/* Jumlah */}
+                  <div>
+                    <label className="text-[10px] sm:text-xs font-bold text-text-muted uppercase tracking-wider mb-1 sm:mb-1.5 block">Jumlah</label>
+                    <input type="number" step="any" value={quantity} onChange={(e) => setQuantity(e.target.value)} required placeholder="1"
+                      className="w-full bg-slate-500/5 border border-card-border rounded-xl sm:rounded-2xl px-3 sm:px-4 py-2 sm:py-2.5 outline-none font-bold text-xs sm:text-sm text-text-main focus:border-[#5B4CF7]" />
+                  </div>
+
+                  {/* Harga Beli / Unit */}
+                  <div>
+                    <label className="text-[10px] sm:text-xs font-bold text-text-muted uppercase tracking-wider mb-1 sm:mb-1.5 block">Harga Beli / Unit</label>
+                    <input type="number" step="any" value={purchasePrice} onChange={(e) => setPurchasePrice(e.target.value)} required placeholder="Per unit"
+                      className="w-full bg-slate-500/5 border border-card-border rounded-xl sm:rounded-2xl px-3 sm:px-4 py-2 sm:py-2.5 outline-none font-bold text-xs sm:text-sm text-text-main focus:border-[#5B4CF7]" />
+                  </div>
+
+                  {/* Tanggal Beli */}
+                  <div>
+                    <label className="text-[10px] sm:text-xs font-bold text-text-muted uppercase tracking-wider mb-1 sm:mb-1.5 block">Tanggal Beli</label>
+                    <div className="relative">
+                      <Calendar size={14} className="absolute left-2.5 sm:left-3 top-1/2 -translate-y-1/2 text-[#5B4CF7]" />
+                      <input type="date" value={txDate} onChange={(e) => setTxDate(e.target.value)} required
+                        className="w-full bg-slate-500/5 border border-card-border rounded-xl sm:rounded-2xl pl-7 sm:pl-9 pr-2 sm:pr-3 py-2 sm:py-2.5 outline-none text-xs sm:text-sm font-bold text-text-main focus:border-[#5B4CF7]" />
                     </div>
                   </div>
 
-                  {/* Date + Broker */}
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <label className="text-[11px] font-black text-text-muted uppercase tracking-widest ml-1">Tanggal Beli</label>
-                      <div className="relative">
-                        <Calendar size={14} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#5B4CF7]" />
-                        <input type="date" value={txDate} onChange={(e) => setTxDate(e.target.value)} required
-                          className="w-full bg-slate-500/5 border border-card-border rounded-2xl pl-10 pr-4 py-4 outline-none text-sm font-bold text-text-main focus:border-[#5B4CF7]" />
-                      </div>
-                    </div>
-                    <div className="space-y-2">
-                      <label className="text-[11px] font-black text-text-muted uppercase tracking-widest ml-1">Broker (Opsional)</label>
-                      <div className="relative">
-                        <Building2 size={14} className="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted" />
-                        <input type="text" placeholder="Stockbit..." value={broker} onChange={(e) => setBroker(e.target.value)}
-                          className="w-full bg-slate-500/5 border border-card-border rounded-2xl pl-10 pr-4 py-4 outline-none text-sm font-bold text-text-main focus:border-[#5B4CF7]" />
-                      </div>
+                  {/* Broker (Opsional) */}
+                  <div>
+                    <label className="text-[10px] sm:text-xs font-bold text-text-muted uppercase tracking-wider mb-1 sm:mb-1.5 block">Broker (Opsional)</label>
+                    <div className="relative">
+                      <Building2 size={14} className="absolute left-2.5 sm:left-3 top-1/2 -translate-y-1/2 text-text-muted" />
+                      <input type="text" placeholder="Stockbit..." value={broker} onChange={(e) => setBroker(e.target.value)}
+                        className="w-full bg-slate-500/5 border border-card-border rounded-xl sm:rounded-2xl pl-7 sm:pl-9 pr-2 sm:pr-3 py-2 sm:py-2.5 outline-none text-xs sm:text-sm font-bold text-text-main focus:border-[#5B4CF7]" />
                     </div>
                   </div>
 
                   {/* Wallet */}
-                  <div className="space-y-2">
-                    <label className="text-[11px] font-black text-text-muted uppercase tracking-widest ml-1">Sumber Dana (Opsional)</label>
+                  <div>
+                    <label className="text-[10px] sm:text-xs font-bold text-text-muted uppercase tracking-wider mb-1 sm:mb-1.5 block">Sumber Dana (Opsional)</label>
                     <div className="relative">
-                      <Wallet size={16} className="absolute left-5 top-1/2 -translate-y-1/2 text-text-muted" />
+                      <Wallet size={14} className="absolute left-2.5 sm:left-3.5 top-1/2 -translate-y-1/2 text-text-muted" />
                       <select value={selectedWalletId} onChange={(e) => setSelectedWalletId(e.target.value)}
-                        className="w-full appearance-none bg-slate-500/5 border border-card-border rounded-2xl pl-12 pr-10 py-4 outline-none font-bold text-text-main transition-all focus:border-[#5B4CF7] cursor-pointer">
+                        className="w-full appearance-none bg-slate-500/5 border border-card-border rounded-xl sm:rounded-2xl pl-8 sm:pl-10 pr-7 sm:pr-8 py-2 sm:py-2.5 outline-none font-bold text-xs sm:text-sm text-text-main transition-all focus:border-[#5B4CF7] cursor-pointer">
                         <option value="">Tidak memotong saldo</option>
                         {wallets.map((w) => (<option key={w.id} value={w.id}>{w.name} ({formatRp(w.balance)})</option>))}
                       </select>
-                      <ChevronDown size={16} className="absolute right-5 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
+                      <ChevronDown size={14} className="absolute right-2.5 sm:right-3.5 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
                     </div>
                   </div>
 
@@ -850,16 +846,14 @@ const Assets = () => {
                     const p = parseFloat(purchasePrice) || 0;
                     const totalModal = q * p;
                     return (
-                      <div className="bg-slate-500/5 border border-card-border rounded-2xl p-5 space-y-3">
-                        <p className="text-[10px] font-black text-text-muted uppercase tracking-[0.2em]">Ringkasan Pembelian</p>
-                        <div className="space-y-2">
-                          <div className="flex justify-between"><span className="text-xs text-text-muted font-semibold">Total Modal</span><span className="text-sm font-black text-text-main">{formatRp(totalModal)}</span></div>
-                          <div className="flex justify-between"><span className="text-xs text-text-muted font-semibold">Jumlah Unit</span><span className="text-sm font-bold text-text-main">{q}</span></div>
-                          <div className="flex justify-between"><span className="text-xs text-text-muted font-semibold">Harga Beli/Unit</span><span className="text-sm font-bold text-text-main">{formatRp(p)}</span></div>
+                      <div className="bg-slate-500/5 border border-card-border rounded-xl sm:rounded-2xl p-3 sm:p-4 space-y-1.5 sm:space-y-2">
+                        <div className="flex justify-between items-center">
+                          <span className="text-[11px] sm:text-xs text-text-muted font-semibold">Total Modal</span>
+                          <span className="text-xs sm:text-sm font-black text-text-main">{formatRp(totalModal)}</span>
                         </div>
-                        <div className="flex items-center gap-2 pt-2 border-t border-card-border">
-                          <div className="w-2 h-2 bg-[#5B4CF7] rounded-full animate-pulse"></div>
-                          <p className="text-[10px] font-bold text-[#5B4CF7]">Nilai akan terus diperbarui secara otomatis</p>
+                        <div className="flex justify-between items-center text-[11px] sm:text-xs text-text-muted">
+                          <span>{q} Unit × {formatRp(p)}</span>
+                          <span className="text-[9px] sm:text-[10px] font-bold text-emerald-500 bg-emerald-500/10 px-1.5 py-0.5 rounded">Auto Update</span>
                         </div>
                       </div>
                     );
@@ -869,22 +863,21 @@ const Assets = () => {
                 /* ========== TAB: HARGA MANUAL ========== */
                 <>
                   {/* Category Chips */}
-                  <div className="space-y-2">
-                    <label className="text-[11px] font-black text-text-muted uppercase tracking-widest ml-1">Kategori Aset</label>
-                    <div className="flex flex-wrap gap-2">
+                  <div>
+                    <label className="text-[10px] sm:text-xs font-bold text-text-muted uppercase tracking-wider mb-1 sm:mb-1.5 block">Kategori Aset</label>
+                    <div className="flex flex-wrap gap-1.5 sm:gap-2">
                       {[
                         { key: 'Properti', icon: '🏠' },
                         { key: 'Kendaraan', icon: '🚗' },
                         { key: 'Emas Fisik', icon: '🪙' },
                         { key: 'Elektronik', icon: '📱' },
                         { key: 'Perhiasan', icon: '💍' },
-                        { key: 'Koleksi', icon: '🎨' },
                         { key: 'Lainnya', icon: '📦' },
                       ].map((cat) => (
                         <button key={cat.key} type="button" onClick={() => setManualCategory(cat.key)}
-                          className={cn('px-4 py-2.5 rounded-xl text-xs font-bold transition-all border flex items-center gap-2',
+                          className={cn('px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-bold transition-all border flex items-center gap-1.5 sm:gap-2',
                             manualCategory === cat.key
-                              ? 'bg-[#5B4CF7] text-white border-[#5B4CF7] shadow-lg shadow-[#5B4CF7]/20'
+                              ? 'bg-[#5B4CF7] text-white border-[#5B4CF7] shadow-sm'
                               : 'bg-slate-500/5 text-text-muted border-card-border hover:border-[#5B4CF7]/40')}>
                           <span>{cat.icon}</span> {cat.key}
                         </button>
@@ -893,65 +886,65 @@ const Assets = () => {
                   </div>
 
                   {/* Nama Aset */}
-                  <div className="space-y-2">
-                    <label className="text-[11px] font-black text-text-muted uppercase tracking-widest ml-1">Nama Aset *</label>
-                    <input type="text" placeholder="Rumah Bandung / Toyota Avanza 2020" value={name} onChange={(e) => setName(e.target.value)} required
-                      className="w-full bg-slate-500/5 border border-card-border rounded-2xl px-6 py-4 outline-none font-bold text-text-main focus:border-[#5B4CF7]" />
+                  <div>
+                    <label className="text-[10px] sm:text-xs font-bold text-text-muted uppercase tracking-wider mb-1 sm:mb-1.5 block">Nama Aset *</label>
+                    <input type="text" placeholder="Rumah Bandung / Avanza 2020" value={name} onChange={(e) => setName(e.target.value)} required
+                      className="w-full bg-slate-500/5 border border-card-border rounded-xl sm:rounded-2xl px-3 sm:px-4 py-2 sm:py-2.5 outline-none font-bold text-xs sm:text-sm text-text-main focus:border-[#5B4CF7]" />
                   </div>
 
-                  {/* Jumlah & Harga Beli */}
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <label className="text-[11px] font-black text-text-muted uppercase tracking-widest ml-1">Jumlah</label>
-                      <input type="number" step="any" value={quantity} onChange={(e) => setQuantity(e.target.value)} required
-                        className="w-full bg-slate-500/5 border border-card-border rounded-2xl px-6 py-4 outline-none font-bold text-text-main focus:border-[#5B4CF7]" />
-                    </div>
-                    <div className="space-y-2">
-                      <label className="text-[11px] font-black text-text-muted uppercase tracking-widest ml-1">Harga Beli (Rp)</label>
-                      <input type="number" step="any" value={purchasePrice} onChange={(e) => setPurchasePrice(e.target.value)} required placeholder="Saat beli"
-                        className="w-full bg-slate-500/5 border border-card-border rounded-2xl px-6 py-4 outline-none font-bold text-text-main focus:border-[#5B4CF7]" />
-                    </div>
+                  {/* Jumlah */}
+                  <div>
+                    <label className="text-[10px] sm:text-xs font-bold text-text-muted uppercase tracking-wider mb-1 sm:mb-1.5 block">Jumlah</label>
+                    <input type="number" step="any" value={quantity} onChange={(e) => setQuantity(e.target.value)} required placeholder="1"
+                      className="w-full bg-slate-500/5 border border-card-border rounded-xl sm:rounded-2xl px-3 sm:px-4 py-2 sm:py-2.5 outline-none font-bold text-xs sm:text-sm text-text-main focus:border-[#5B4CF7]" />
+                  </div>
+
+                  {/* Harga Beli (Rp) */}
+                  <div>
+                    <label className="text-[10px] sm:text-xs font-bold text-text-muted uppercase tracking-wider mb-1 sm:mb-1.5 block">Harga Beli (Rp)</label>
+                    <input type="number" step="any" value={purchasePrice} onChange={(e) => setPurchasePrice(e.target.value)} required placeholder="0"
+                      className="w-full bg-slate-500/5 border border-card-border rounded-xl sm:rounded-2xl px-3 sm:px-4 py-2 sm:py-2.5 outline-none font-bold text-xs sm:text-sm text-text-main focus:border-[#5B4CF7]" />
                   </div>
 
                   {/* Estimasi Nilai Saat Ini */}
-                  <div className="space-y-2">
-                    <label className="text-[11px] font-black text-text-muted uppercase tracking-widest ml-1">Estimasi Nilai Saat Ini (Rp) *</label>
-                    <input type="number" step="any" placeholder="Berapa kira-kira nilainya sekarang?" value={estimatedValue}
+                  <div>
+                    <label className="text-[10px] sm:text-xs font-bold text-text-muted uppercase tracking-wider mb-1 sm:mb-1.5 block">Estimasi Nilai Saat Ini (Rp) *</label>
+                    <input type="number" step="any" placeholder="Nilai perkiraan sekarang" value={estimatedValue}
                       onChange={(e) => setEstimatedValue(e.target.value)} required
-                      className="w-full bg-slate-500/5 border border-card-border rounded-2xl px-6 py-4 outline-none font-black text-text-main text-lg focus:border-[#5B4CF7]" />
+                      className="w-full bg-slate-500/5 border border-card-border rounded-xl sm:rounded-2xl px-3 sm:px-4 py-2 sm:py-2.5 outline-none font-bold text-xs sm:text-sm text-text-main focus:border-[#5B4CF7]" />
                   </div>
 
-                  {/* Date + Location */}
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <label className="text-[11px] font-black text-text-muted uppercase tracking-widest ml-1">Tanggal Beli</label>
-                      <div className="relative">
-                        <Calendar size={14} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#5B4CF7]" />
-                        <input type="date" value={txDate} onChange={(e) => setTxDate(e.target.value)} required
-                          className="w-full bg-slate-500/5 border border-card-border rounded-2xl pl-10 pr-4 py-4 outline-none text-sm font-bold text-text-main focus:border-[#5B4CF7]" />
-                      </div>
+                  {/* Tanggal Beli */}
+                  <div>
+                    <label className="text-[10px] sm:text-xs font-bold text-text-muted uppercase tracking-wider mb-1 sm:mb-1.5 block">Tanggal Beli</label>
+                    <div className="relative">
+                      <Calendar size={14} className="absolute left-2.5 sm:left-3 top-1/2 -translate-y-1/2 text-[#5B4CF7]" />
+                      <input type="date" value={txDate} onChange={(e) => setTxDate(e.target.value)} required
+                        className="w-full bg-slate-500/5 border border-card-border rounded-xl sm:rounded-2xl pl-7 sm:pl-9 pr-2 sm:pr-3 py-2 sm:py-2.5 outline-none text-xs sm:text-sm font-bold text-text-main focus:border-[#5B4CF7]" />
                     </div>
-                    <div className="space-y-2">
-                      <label className="text-[11px] font-black text-text-muted uppercase tracking-widest ml-1">Lokasi (Opsional)</label>
-                      <div className="relative">
-                        <MapPin size={14} className="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted" />
-                        <input type="text" placeholder="Bandung..." value={location} onChange={(e) => setLocation(e.target.value)}
-                          className="w-full bg-slate-500/5 border border-card-border rounded-2xl pl-10 pr-4 py-4 outline-none text-sm font-bold text-text-main focus:border-[#5B4CF7]" />
-                      </div>
+                  </div>
+
+                  {/* Lokasi (Opsional) */}
+                  <div>
+                    <label className="text-[10px] sm:text-xs font-bold text-text-muted uppercase tracking-wider mb-1 sm:mb-1.5 block">Lokasi (Opsional)</label>
+                    <div className="relative">
+                      <MapPin size={14} className="absolute left-2.5 sm:left-3 top-1/2 -translate-y-1/2 text-text-muted" />
+                      <input type="text" placeholder="Bandung..." value={location} onChange={(e) => setLocation(e.target.value)}
+                        className="w-full bg-slate-500/5 border border-card-border rounded-xl sm:rounded-2xl pl-7 sm:pl-9 pr-2 sm:pr-3 py-2 sm:py-2.5 outline-none text-xs sm:text-sm font-bold text-text-main focus:border-[#5B4CF7]" />
                     </div>
                   </div>
 
                   {/* Wallet */}
-                  <div className="space-y-2">
-                    <label className="text-[11px] font-black text-text-muted uppercase tracking-widest ml-1">Sumber Dana (Opsional)</label>
+                  <div>
+                    <label className="text-[10px] sm:text-xs font-bold text-text-muted uppercase tracking-wider mb-1 sm:mb-1.5 block">Sumber Dana (Opsional)</label>
                     <div className="relative">
-                      <Wallet size={16} className="absolute left-5 top-1/2 -translate-y-1/2 text-text-muted" />
+                      <Wallet size={14} className="absolute left-2.5 sm:left-3.5 top-1/2 -translate-y-1/2 text-text-muted" />
                       <select value={selectedWalletId} onChange={(e) => setSelectedWalletId(e.target.value)}
-                        className="w-full appearance-none bg-slate-500/5 border border-card-border rounded-2xl pl-12 pr-10 py-4 outline-none font-bold text-text-main transition-all focus:border-[#5B4CF7] cursor-pointer">
+                        className="w-full appearance-none bg-slate-500/5 border border-card-border rounded-xl sm:rounded-2xl pl-8 sm:pl-10 pr-7 sm:pr-8 py-2 sm:py-2.5 outline-none font-bold text-xs sm:text-sm text-text-main transition-all focus:border-[#5B4CF7] cursor-pointer">
                         <option value="">Tidak memotong saldo</option>
                         {wallets.map((w) => (<option key={w.id} value={w.id}>{w.name} ({formatRp(w.balance)})</option>))}
                       </select>
-                      <ChevronDown size={16} className="absolute right-5 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
+                      <ChevronDown size={14} className="absolute right-2.5 sm:right-3.5 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
                     </div>
                   </div>
 
@@ -964,20 +957,12 @@ const Assets = () => {
                     const pct = buyTotal > 0 ? (diff / buyTotal) * 100 : 0;
                     const isProfit = diff >= 0;
                     return (
-                      <div className="bg-slate-500/5 border border-card-border rounded-2xl p-5 space-y-3">
-                        <p className="text-[10px] font-black text-text-muted uppercase tracking-[0.2em]">Ringkasan Aset</p>
-                        <div className="space-y-2">
-                          <div className="flex justify-between"><span className="text-xs text-text-muted font-semibold">Total Modal</span><span className="text-sm font-black text-text-main">{formatRp(buyTotal)}</span></div>
-                          <div className="flex justify-between"><span className="text-xs text-text-muted font-semibold">Estimasi Saat Ini</span><span className="text-sm font-black text-text-main">{formatRp(est)}</span></div>
-                          <div className="flex justify-between items-center border-t border-card-border pt-2">
-                            <span className="text-xs text-text-muted font-semibold">Selisih</span>
-                            <div className="flex items-center gap-2">
-                              <span className={cn('text-sm font-black', isProfit ? 'text-emerald-500' : 'text-rose-500')}>{isProfit ? '+' : ''}{formatRp(diff)}</span>
-                              <span className={cn('text-[10px] font-black px-2 py-0.5 rounded-full', isProfit ? 'text-emerald-500 bg-emerald-500/10' : 'text-rose-500 bg-rose-500/10')}>
-                                {isProfit ? '+' : ''}{pct.toFixed(1)}%
-                              </span>
-                            </div>
-                          </div>
+                      <div className="bg-slate-500/5 border border-card-border rounded-xl sm:rounded-2xl p-3 sm:p-4 space-y-1.5 sm:space-y-2">
+                        <div className="flex justify-between items-center">
+                          <span className="text-[11px] sm:text-xs text-text-muted font-semibold">Total Modal: <strong className="text-text-main">{formatRp(buyTotal)}</strong></span>
+                          <span className={cn('text-[10px] sm:text-xs font-bold px-1.5 sm:px-2 py-0.5 rounded', isProfit ? 'text-emerald-500 bg-emerald-500/10' : 'text-rose-500 bg-rose-500/10')}>
+                            {isProfit ? '+' : ''}{pct.toFixed(1)}%
+                          </span>
                         </div>
                       </div>
                     );
@@ -989,7 +974,7 @@ const Assets = () => {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full py-5 bg-[#5B4CF7] hover:bg-[#4A3DE6] disabled:bg-slate-700 text-white rounded-2xl text-xs font-black uppercase tracking-widest transition-all shadow-xl shadow-[#5B4CF7]/20 active:scale-95"
+                className="w-full py-2.5 sm:py-3.5 bg-[#5B4CF7] hover:bg-[#4A3DE6] disabled:bg-slate-700 text-white rounded-xl sm:rounded-2xl text-xs sm:text-sm font-black uppercase tracking-wider transition-all shadow-md shadow-[#5B4CF7]/20 active:scale-95 mt-1 sm:mt-2"
               >
                 {isSubmitting ? 'Menyimpan...' : '💾 Simpan Aset'}
               </button>
@@ -1000,46 +985,46 @@ const Assets = () => {
 
       {/* Yield Modal */}
       {isYieldModalOpen && activeAsset && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3.5 sm:p-4">
           <div
             className="absolute inset-0 bg-black/60 backdrop-blur-md animate-in fade-in"
             onClick={() => setIsYieldModalOpen(false)}
           />
-          <div className="relative w-full max-w-sm bg-card border border-card-border rounded-[2.5rem] shadow-2xl p-10 animate-in zoom-in-95">
-            <div className="flex justify-between items-center mb-8">
-              <h2 className="text-xl font-black text-text-main tracking-tighter">
+          <div className="relative w-full max-w-xs sm:max-w-md md:max-w-lg bg-card border border-card-border rounded-2xl sm:rounded-3xl shadow-2xl p-4 sm:p-6 md:p-8 animate-in zoom-in-95 max-h-[90vh] flex flex-col overflow-y-auto">
+            <div className="flex justify-between items-center mb-3 sm:mb-5 shrink-0">
+              <h2 className="text-base sm:text-xl font-black text-text-main tracking-tight">
                 Catat Keuntungan
               </h2>
               <button
                 onClick={() => setIsYieldModalOpen(false)}
-                className="text-text-muted hover:text-text-main"
+                className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-lg sm:rounded-xl bg-body/50 text-text-muted hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
               >
-                <X size={20} />
+                <X size={16} />
               </button>
             </div>
-            <form onSubmit={handleYieldSubmit} className="space-y-6">
-              <div className="bg-emerald-500/5 p-6 rounded-[2rem] border border-emerald-500/10 text-center">
-                <p className="text-[10px] font-black text-emerald-500 uppercase tracking-widest mb-3">
-                  Jumlah Untung/Bunga Didapat
+            <form onSubmit={handleYieldSubmit} className="space-y-3 sm:space-y-4">
+              <div className="bg-emerald-500/5 p-3 sm:p-4 rounded-xl sm:rounded-2xl border border-emerald-500/10 text-center">
+                <p className="text-[10px] sm:text-xs font-black text-emerald-500 uppercase tracking-wider mb-1">
+                  Jumlah Untung / Deviden
                 </p>
                 <input
                   type="number"
                   value={yieldAmount}
                   onChange={(e) => setYieldAmount(e.target.value)}
                   required
-                  className="w-full bg-transparent outline-none text-3xl font-black text-emerald-500 text-center"
+                  className="w-full bg-transparent outline-none text-2xl sm:text-3xl font-black text-emerald-500 text-center"
                   placeholder="0"
                 />
               </div>
-              <div className="space-y-2">
-                <label className="text-[11px] font-black text-text-muted uppercase tracking-widest ml-1">
+              <div>
+                <label className="text-[10px] sm:text-xs font-bold text-text-muted uppercase tracking-wider mb-1 sm:mb-1.5 block">
                   Masuk ke Dompet
                 </label>
                 <select
                   value={yieldWalletId}
                   onChange={(e) => setYieldWalletId(e.target.value)}
                   required
-                  className="w-full bg-slate-500/5 border border-card-border rounded-xl px-4 py-4 font-black text-text-main outline-none focus:border-primary"
+                  className="w-full bg-slate-500/5 border border-card-border rounded-xl sm:rounded-2xl px-3 sm:px-4 py-2 sm:py-3 font-bold text-text-main outline-none focus:border-primary text-xs sm:text-sm"
                 >
                   <option value="">Pilih dompet...</option>
                   {wallets.map((w) => (
@@ -1052,36 +1037,37 @@ const Assets = () => {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full py-5 bg-emerald-500 text-white rounded-2xl font-black uppercase text-xs tracking-widest shadow-lg shadow-emerald-500/20 active:scale-95"
+                className="w-full py-2.5 sm:py-3.5 bg-emerald-500 text-white rounded-xl sm:rounded-2xl font-black uppercase text-xs sm:text-sm tracking-wider shadow-md shadow-emerald-500/20 active:scale-95 mt-1 sm:mt-2"
               >
-                Confirm Income
+                Konfirmasi Keuntungan
               </button>
             </form>
           </div>
         </div>
       )}
+
       {/* Withdraw Modal */}
       {isWithdrawModalOpen && activeAsset && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3.5 sm:p-4">
           <div
             className="absolute inset-0 bg-black/60 backdrop-blur-md animate-in fade-in"
             onClick={() => setIsWithdrawModalOpen(false)}
           />
-          <div className="relative w-full max-w-sm bg-card border border-card-border rounded-[2.5rem] shadow-2xl p-10 animate-in zoom-in-95">
-            <div className="flex justify-between items-center mb-8">
-              <h2 className="text-xl font-black text-text-main tracking-tighter">
+          <div className="relative w-full max-w-xs sm:max-w-md md:max-w-lg bg-card border border-card-border rounded-2xl sm:rounded-3xl shadow-2xl p-4 sm:p-6 md:p-8 animate-in zoom-in-95 max-h-[90vh] flex flex-col overflow-y-auto">
+            <div className="flex justify-between items-center mb-3 sm:mb-5 shrink-0">
+              <h2 className="text-base sm:text-xl font-black text-text-main tracking-tight">
                 Tarik Modal
               </h2>
               <button
                 onClick={() => setIsWithdrawModalOpen(false)}
-                className="text-text-muted hover:text-text-main"
+                className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-lg sm:rounded-xl bg-body/50 text-text-muted hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
               >
-                <X size={20} />
+                <X size={16} />
               </button>
             </div>
-            <form onSubmit={handleWithdrawSubmit} className="space-y-6">
-              <div className="bg-rose-500/5 p-6 rounded-[2rem] border border-rose-500/10 text-center">
-                <p className="text-[10px] font-black text-rose-500 uppercase tracking-widest mb-3">
+            <form onSubmit={handleWithdrawSubmit} className="space-y-3 sm:space-y-4">
+              <div className="bg-rose-500/5 p-3 sm:p-4 rounded-xl sm:rounded-2xl border border-rose-500/10 text-center">
+                <p className="text-[10px] sm:text-xs font-black text-rose-500 uppercase tracking-wider mb-1">
                   Uang Masuk Dompet (Rp)
                 </p>
                 <input
@@ -1089,14 +1075,14 @@ const Assets = () => {
                   value={withdrawAmount}
                   onChange={(e) => setWithdrawAmount(e.target.value)}
                   required
-                  className="w-full bg-transparent outline-none text-3xl font-black text-rose-500 text-center"
+                  className="w-full bg-transparent outline-none text-2xl sm:text-3xl font-black text-rose-500 text-center"
                   placeholder="0"
                 />
               </div>
 
               {activeAsset.type === "market" && (
-                <div className="bg-card-border/30 p-5 rounded-2xl">
-                  <p className="text-[10px] font-bold text-text-muted uppercase tracking-widest mb-2">
+                <div className="bg-card-border/30 p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl">
+                  <p className="text-[10px] sm:text-xs font-bold text-text-muted uppercase tracking-wider mb-1">
                     Jumlah {activeAsset.unit_type || "Unit"} Dijual
                   </p>
                   <input
@@ -1105,56 +1091,56 @@ const Assets = () => {
                     value={withdrawQuantity}
                     onChange={(e) => setWithdrawQuantity(e.target.value)}
                     required
-                    className="w-full bg-body p-4 rounded-xl border border-card-border text-text-main text-sm font-bold focus:outline-none focus:border-brand"
+                    className="w-full bg-body p-2 sm:p-3 rounded-lg sm:rounded-xl border border-card-border text-text-main text-xs sm:text-sm font-bold focus:outline-none focus:border-brand"
                     placeholder="Contoh: 0.5"
                   />
-                  <p className="text-[9px] text-text-muted mt-2">
+                  <p className="text-[9px] sm:text-[10px] text-text-muted mt-1">
                     Total unit saat ini: {activeAsset.quantity}
                   </p>
                 </div>
               )}
 
-              <div className="space-y-2">
-                <label className="text-[10px] font-bold text-text-muted uppercase tracking-widest">
-                  Masuk Ke Dompet
+              <div>
+                <label className="text-[10px] sm:text-xs font-bold text-text-muted uppercase tracking-wider mb-1 sm:mb-1.5 block">
+                  Dompet
                 </label>
                 <select
                   value={withdrawWalletId}
                   onChange={(e) => setWithdrawWalletId(e.target.value)}
                   required
-                  className="w-full bg-body p-4 rounded-2xl border border-card-border text-text-main text-sm font-bold focus:outline-none focus:border-brand appearance-none"
+                  className="w-full bg-body p-2 sm:p-3 rounded-xl sm:rounded-2xl border border-card-border text-text-main text-xs sm:text-sm font-bold focus:outline-none focus:border-brand appearance-none"
                 >
-                  <option value="">-- Pilih Dompet --</option>
+                  <option value="">-- Pilih --</option>
                   {wallets.map((w) => (
                     <option key={w.id} value={w.id}>
-                      {w.name} ({formatRp(w.balance)})
+                      {w.name}
                     </option>
                   ))}
                 </select>
               </div>
 
-              <div className="space-y-2">
-                <label className="text-[10px] font-bold text-text-muted uppercase tracking-widest">
-                  Tanggal Penarikan
+              <div>
+                <label className="text-[10px] sm:text-xs font-bold text-text-muted uppercase tracking-wider mb-1 sm:mb-1.5 block">
+                  Tanggal
                 </label>
                 <input
                   type="date"
                   value={withdrawDate}
                   onChange={(e) => setWithdrawDate(e.target.value)}
                   required
-                  className="w-full bg-body p-4 rounded-2xl border border-card-border text-text-main text-sm font-bold focus:outline-none focus:border-brand"
+                  className="w-full bg-body p-2 sm:p-3 rounded-xl sm:rounded-2xl border border-card-border text-text-main text-xs sm:text-sm font-bold focus:outline-none focus:border-brand"
                 />
               </div>
 
-              <div className="space-y-2">
-                <label className="text-[10px] font-bold text-text-muted uppercase tracking-widest">
+              <div>
+                <label className="text-[10px] sm:text-xs font-bold text-text-muted uppercase tracking-wider mb-1 sm:mb-1.5 block">
                   Keterangan (Opsional)
                 </label>
                 <input
                   type="text"
                   value={withdrawDesc}
                   onChange={(e) => setWithdrawDesc(e.target.value)}
-                  className="w-full bg-body p-4 rounded-2xl border border-card-border text-text-main text-sm font-bold focus:outline-none focus:border-brand"
+                  className="w-full bg-body p-2 sm:p-3 rounded-xl sm:rounded-2xl border border-card-border text-text-main text-xs sm:text-sm font-bold focus:outline-none focus:border-brand"
                   placeholder="Contoh: Jual sebagian saham"
                 />
               </div>
@@ -1162,9 +1148,9 @@ const Assets = () => {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full py-4 bg-rose-500 hover:bg-rose-600 disabled:bg-slate-700 text-white rounded-2xl text-xs font-black uppercase tracking-widest transition-colors shadow-lg shadow-rose-500/20"
+                className="w-full py-2.5 sm:py-3.5 bg-rose-500 text-white rounded-xl sm:rounded-2xl font-black uppercase text-xs sm:text-sm tracking-wider shadow-md shadow-rose-500/20 active:scale-95 mt-1 sm:mt-2"
               >
-                {isSubmitting ? "Memproses..." : "Tarik Modal"}
+                Konfirmasi Penarikan
               </button>
             </form>
           </div>
