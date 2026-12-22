@@ -1,68 +1,62 @@
 @import "tailwindcss";
 
 /* ============================================================
-   AIFinance — Design System
-   Identity: hybrid violet→blue gradient, cyan accent.
-   Light-default, with a .dark override on <html>.
+   AIFinance — Single Unified Warm Stone Bento Design System
+   Inspired by warm alabaster canvas + golden hero + cobalt & burnt-orange accents.
    ============================================================ */
 
 :root {
   /* Brand */
-  --brand: #4f46e5;          /* indigo — primary actions */
-  --brand-2: #7c3aed;        /* violet — gradient start */
-  --brand-3: #2563eb;        /* blue   — gradient end   */
-  --accent: #22d3ee;         /* cyan   — highlights     */
-  --primary: var(--brand);   /* back-compat alias used across pages */
+  --brand: #d96b27;          /* burnt orange — active nav & highlights */
+  --brand-2: #f6d55c;        /* sunny butter yellow */
+  --brand-3: #3b6ec2;        /* cobalt blue  — charts & action cta */
+  --accent: #3b6ec2;
+  --primary: var(--brand);
 
-  --brand-gradient: linear-gradient(135deg, #7c3aed 0%, #4f46e5 48%, #2563eb 100%);
-  --brand-gradient-soft: linear-gradient(135deg, rgba(124,58,237,0.12) 0%, rgba(37,99,235,0.12) 100%);
+  --brand-gradient: linear-gradient(135deg, #fcf0ad 0%, #f5d664 100%);
+  --brand-gradient-soft: linear-gradient(135deg, rgba(252, 240, 173, 0.35) 0%, rgba(245, 214, 100, 0.22) 100%);
 
   /* Semantic */
-  --success: #16a34a;
-  --danger: #e11d48;
+  --success: #229663;
+  --danger: #d6455d;
   --warning: #d97706;
 
-  /* LIGHT surfaces (default) */
-  --bg-main: #f4f6fb;
-  --sidebar-bg: #ffffff;
-  --card-bg: #ffffff;
-  --card-bg-alt: #f4f7fc;
-  --card-border: rgba(15, 23, 42, 0.07);
-  --text-main: #0b1220;
-  --text-soft: #475569;
-  --text-muted: #8a93a7;
-  --sidebar-active: #eef1fb;
+  /* Surfaces */
+  --bg-main: #eceae4;        /* warm alabaster stone canvas */
+  --sidebar-bg: #f8f7f4;     /* soft ivory rail */
+  --card-bg: #f8f7f4;        /* warm off-white bento card */
+  --card-bg-alt: #efece5;    /* recessed stone inner tile */
+  --card-border: rgba(28, 25, 23, 0.08);
+  --text-main: #1c1917;      /* warm espresso charcoal */
+  --text-soft: #57534e;
+  --text-muted: #78716c;
+  --sidebar-active: #fdece1;
 
-  --shadow-card: 0 6px 24px rgba(30, 41, 59, 0.07);
-  --shadow-card-hover: 0 16px 40px rgba(79, 70, 229, 0.14);
-  --shadow-brand: 0 18px 40px -12px rgba(79, 70, 229, 0.55);
-}
+  /* Sidebar active pill */
+  --sidebar-pill-bg: #fdece1;
+  --sidebar-pill-text: #c25313;
+  --sidebar-pill-border: rgba(217, 107, 39, 0.22);
 
-html.dark {
-  /* DARK surfaces */
-  --bg-main: #0a0b12;
-  --sidebar-bg: #10121b;
-  --card-bg: #14161f;
-  --card-bg-alt: #1b1e2a;
-  --card-border: rgba(255, 255, 255, 0.07);
-  --text-main: #f8fafc;
-  --text-soft: #aeb6c9;
-  --text-muted: #7c8499;
-  --sidebar-active: #1b1f2e;
+  /* Bento Lighter Butter-Yellow Hero Card (matching reference) */
+  --hero-bg: linear-gradient(135deg, #fdf8e1 0%, #faea9b 54%, #f4d35c 100%);
+  --hero-text: #1c1917;
+  --hero-muted: #575043;
+  --hero-border: rgba(244, 211, 92, 0.55);
+  --hero-divider: rgba(28, 25, 23, 0.1);
+  --hero-pill-bg: rgba(255, 255, 255, 0.65);
+  --hero-arrow-bg: rgba(255, 255, 255, 0.92);
+  --hero-arrow-text: #1c1917;
+  --hero-spark: #ffffff;
 
-  --brand: #6366f1;
-  --primary: var(--brand);
-  --accent: #38e0f5;
-  --brand-gradient: linear-gradient(135deg, #8b5cf6 0%, #6366f1 48%, #3b82f6 100%);
-  --brand-gradient-soft: linear-gradient(135deg, rgba(139,92,246,0.18) 0%, rgba(59,130,246,0.18) 100%);
+  /* Bento Action Circle Button */
+  --bento-arrow-bg: rgba(59, 110, 194, 0.14);
+  --bento-arrow-text: #2e5aa3;
 
-  --success: #34d399;
-  --danger: #fb7185;
-  --warning: #fbbf24;
-
-  --shadow-card: 0 8px 28px rgba(0, 0, 0, 0.45);
-  --shadow-card-hover: 0 18px 44px rgba(99, 102, 241, 0.28);
-  --shadow-brand: 0 20px 44px -12px rgba(99, 102, 241, 0.6);
+  /* Shadows */
+  --shadow-card: 0 2px 12px rgba(28, 25, 23, 0.04);
+  --shadow-card-hover: 0 10px 26px rgba(28, 25, 23, 0.08);
+  --shadow-brand: 0 10px 24px -8px rgba(244, 211, 92, 0.5);
+  --shadow-hero: 0 14px 32px -14px rgba(244, 211, 92, 0.45);
 }
 
 @theme {
@@ -72,24 +66,29 @@ html.dark {
   --color-brand-3: var(--brand-3);
   --color-accent: var(--accent);
   --color-bg-main: var(--bg-main);
+  --color-body: var(--bg-main);
   --color-sidebar: var(--sidebar-bg);
   --color-sidebar-active: var(--sidebar-active);
   --color-card: var(--card-bg);
   --color-card-alt: var(--card-bg-alt);
+  --color-card-bg-alt: var(--card-bg-alt);
   --color-card-border: var(--card-border);
   --color-text-main: var(--text-main);
   --color-text-soft: var(--text-soft);
   --color-text-muted: var(--text-muted);
-  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --color-success: var(--success);
+  --color-danger: var(--danger);
+  --color-warning: var(--warning);
+  --font-sans: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
 
-  --radius-card: 1.25rem;
-  --radius-card-lg: 1.75rem;
+  --radius-card: 1.35rem;
+  --radius-card-lg: 1.6rem;
   --shadow-card: var(--shadow-card);
   --shadow-card-hover: var(--shadow-card-hover);
 }
 
 * {
-  transition: background-color 0.3s ease, border-color 0.3s ease, color 0.12s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.12s ease;
 }
 
 html,
@@ -122,17 +121,62 @@ body {
   -webkit-text-fill-color: transparent;
 }
 
+/* ---- Bento Hero Contrast Card ---- */
+.bento-hero-card {
+  background: var(--hero-bg);
+  color: var(--hero-text);
+  border: 1px solid var(--hero-border);
+  box-shadow: var(--shadow-hero);
+}
+.bento-hero-muted { color: var(--hero-muted); }
+.bento-hero-divider { background: var(--hero-divider); }
+.bento-hero-pill { background: var(--hero-pill-bg); }
+.bento-hero-arrow {
+  background: var(--hero-arrow-bg);
+  color: var(--hero-arrow-text);
+}
+
+/* ---- Bento Action Circle Button ---- */
+.bento-arrow-btn {
+  background: var(--bento-arrow-bg);
+  color: var(--bento-arrow-text);
+  transition: transform 0.2s ease, background-color 0.2s ease;
+}
+.bento-arrow-btn:hover {
+  transform: translate(1px, -1px) scale(1.06);
+}
+
+/* ---- Sidebar Active Pill ---- */
+.sidebar-nav-active {
+  background: var(--sidebar-pill-bg);
+  color: var(--sidebar-pill-text);
+  border: 1px solid var(--sidebar-pill-border);
+}
+
 /* ---- Surfaces ---- */
 .surface-card {
   background: var(--card-bg);
   border: 1px solid var(--card-border);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
-  transition: box-shadow 0.3s ease, border-color 0.3s ease, background-color 0.3s ease, transform 0.3s ease;
+  transition: box-shadow 0.22s ease, border-color 0.22s ease, transform 0.22s ease;
 }
 .surface-card:hover {
   box-shadow: var(--shadow-card-hover);
-  border-color: color-mix(in srgb, var(--brand) 22%, transparent);
+  border-color: rgba(28, 25, 23, 0.14);
+}
+
+.surface-card-interactive {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  transition: all 0.22s ease;
+}
+.surface-card-interactive:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-card-hover);
+  border-color: color-mix(in srgb, var(--brand) 30%, transparent);
 }
 
 .surface-card-lg {
@@ -140,14 +184,38 @@ body {
   border: 1px solid var(--card-border);
   border-radius: var(--radius-card-lg);
   box-shadow: var(--shadow-card);
-  transition: box-shadow 0.3s ease, border-color 0.3s ease, background-color 0.3s ease;
+  transition: box-shadow 0.25s ease, border-color 0.25s ease;
 }
 .surface-card-lg:hover { box-shadow: var(--shadow-card-hover); }
 
 .card-gradient { background: var(--card-bg); border: 1px solid var(--card-border); }
 .card-glow:hover {
-  box-shadow: 0 0 22px rgba(79, 70, 229, 0.14);
-  border-color: color-mix(in srgb, var(--brand) 26%, transparent);
+  box-shadow: 0 0 24px rgba(217, 107, 39, 0.14);
+  border-color: color-mix(in srgb, var(--brand) 30%, transparent);
+}
+
+/* Glassmorphism */
+.glass-panel {
+  background: color-mix(in srgb, var(--card-bg) 86%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--card-border);
+}
+
+/* Custom Sleek Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(28, 25, 23, 0.16);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(28, 25, 23, 0.3);
 }
 
 /* ---- Skeleton ---- */
@@ -156,7 +224,7 @@ body {
   50% { opacity: 1; }
 }
 .skeleton-block {
-  background: color-mix(in srgb, var(--text-muted) 16%, transparent);
+  background: rgba(28, 25, 23, 0.08);
   border-radius: 0.75rem;
   animation: skeleton-pulse 1.4s ease-in-out infinite;
 }
@@ -167,3 +235,11 @@ body {
   50% { transform: translate(0, -10px); }
 }
 .animate-float-slow { animation: float-slow 6s ease-in-out infinite; }
+
+/* ---- Capacitor Native Safe-Area Insets (iPhone Notch / Dynamic Island / Gesture Bar) ---- */
+body {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}

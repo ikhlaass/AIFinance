@@ -10,19 +10,11 @@ import {
 } from "lucide-react";
 import { clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { formatRp as toRp } from "../lib/format";
 
 function cn(...inputs) {
   return twMerge(clsx(inputs));
 }
-
-const toRp = (value) =>
-  new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
-    maximumFractionDigits: 0,
-  })
-    .format(Number(value || 0))
-    .replace("IDR", "Rp");
 
 const AIAssignmentPanel = () => {
   const [isAutoAssignEnabled, setIsAutoAssignEnabled] = useState(true);
@@ -83,103 +75,94 @@ const AIAssignmentPanel = () => {
     const badges = {
       deterministic_single_wallet: {
         label: "Single Wallet",
-        color:
-          "bg-brand/15 text-brand dark:bg-brand/10 dark:text-white",
-        icon: "⚡",
+        color: "bg-[#F58220]/15 text-[#C25313]",
       },
       deterministic_scored: {
         label: "Scored",
-        color:
-          "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-200",
-        icon: "📊",
+        color: "bg-[#22C55E]/15 text-[#065F46]",
       },
       llm_fallback: {
         label: "LLM Fallback",
-        color:
-          "bg-purple-100 text-purple-800 dark:bg-purple-500/10 dark:text-purple-200",
-        icon: "🤖",
+        color: "bg-[#3B82F6]/15 text-[#1E3A8A]",
       },
       manual_override: {
         label: "Manual",
-        color:
-          "bg-orange-100 text-orange-800 dark:bg-orange-500/10 dark:text-orange-200",
-        icon: "✋",
+        color: "bg-[#F59E0B]/15 text-[#92400E]",
       },
       pending_review: {
         label: "Pending",
-        color:
-          "bg-yellow-100 text-yellow-800 dark:bg-yellow-500/10 dark:text-yellow-200",
-        icon: "⏳",
+        color: "bg-[#EC4899]/15 text-[#BE185D]",
       },
     };
 
     return (
       badges[method] || {
         label: method,
-        color:
-          "bg-gray-100 text-gray-800 dark:bg-gray-500/10 dark:text-gray-200",
-        icon: "?",
+        color: "bg-card-alt text-text-soft",
       }
     );
   };
 
   const getConfidenceTone = (confidence) => {
     const pct = Number(confidence || 0) * 100;
-    if (pct >= 75)
-      return "bg-emerald-500/10 text-emerald-700 border-emerald-500/20 dark:text-emerald-200";
-    if (pct >= 50)
-      return "bg-amber-500/10 text-amber-700 border-amber-500/20 dark:text-amber-200";
-    return "bg-rose-500/10 text-rose-700 border-rose-500/20 dark:text-rose-200";
+    if (pct >= 75) {
+      return "bg-[#22C55E]/15 text-[#065F46] border-[#34D399]/30";
+    }
+    if (pct >= 50) {
+      return "bg-[#F59E0B]/15 text-[#92400E] border-[#FBBF24]/30";
+    }
+    return "bg-[#EC4899]/15 text-[#BE185D] border-[#F472B6]/30";
   };
 
   return (
-    <div className="space-y-6 md:space-y-8">
-      <div className="rounded-[1.5rem] border border-card-border bg-card/95 card-gradient p-5 md:p-6 shadow-[0_10px_28px_rgba(15,23,42,0.06)]">
-        <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-          <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 rounded-full border border-yellow-500/15 bg-yellow-500/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.2em] text-yellow-600 dark:text-yellow-200">
+    <div className="space-y-4 sm:space-y-5 min-w-0">
+      {/* Control Banner */}
+      <div className="surface-card-lg p-5 sm:p-6 min-w-0">
+        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div className="space-y-2 min-w-0">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-[#F58220]/25 bg-[#F58220]/12 px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#C25313]">
               <Sparkles className="h-3.5 w-3.5" />
-              AI Assignment
+              AI Wallet Routing
             </div>
             <div>
-              <h2 className="flex items-center gap-3 text-2xl md:text-3xl font-black tracking-tight text-foreground">
-                <Zap className="w-7 h-7 text-yellow-500" />
+              <h3 className="flex items-center gap-2 text-lg sm:text-xl font-extrabold tracking-tight text-text-main">
+                <Zap className="w-5 h-5 text-[#D96B27]" />
                 AI Assignment Control
-              </h2>
-              <p className="mt-2 max-w-2xl text-sm md:text-[15px] leading-6 text-muted-foreground">
-                Mengatur pemasangan dompet otomatis dari transaksi Telegram,
-                dengan hasil yang tetap bisa direview manual kalau keyakinannya
-                belum cukup.
+              </h3>
+              <p className="mt-1 max-w-2xl text-xs sm:text-sm leading-relaxed text-text-muted">
+                Memetakan dompet otomatis untuk transaksi AI berdasarkan riwayat &
+                skor kecocokan, tetap aman direview manual saat keyakinan rendah.
               </p>
             </div>
           </div>
 
-          <div className="rounded-2xl border border-card-border bg-background/80 px-4 py-3 md:min-w-[260px]">
+          <div className="rounded-2xl border border-card-border bg-card-alt/80 px-4 py-3 md:min-w-[250px] shrink-0">
             <div className="flex items-center justify-between gap-4">
               <div>
-                <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
+                <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-text-muted">
                   Auto-Assign Mode
                 </p>
-                <p className="mt-1 text-sm font-medium text-foreground">
+                <p className="mt-0.5 text-xs sm:text-sm font-bold text-text-main">
                   {isAutoAssignEnabled
-                    ? "Aktif dan berjalan"
-                    : "Nonaktif, manual review"}
+                    ? "Aktif & Otomatis"
+                    : "Manual Review"}
                 </p>
               </div>
               <button
+                type="button"
                 onClick={handleToggleAutoAssign}
                 aria-label="Toggle auto assign"
                 className={cn(
-                  "relative inline-flex h-8 w-16 items-center rounded-full border transition-colors",
+                  "relative inline-flex h-8 w-14 items-center rounded-full border transition-colors cursor-pointer",
                   isAutoAssignEnabled
-                    ? "border-emerald-500/30 bg-emerald-500"
-                    : "border-border bg-muted",
+                    ? "border-[#22C55E]/40 bg-[#22C55E]"
+                    : "border-card-border bg-card",
                 )}
               >
                 <span
                   className={cn(
-                    "inline-block h-6 w-6 transform rounded-full bg-white shadow-sm transition-transform",
-                    isAutoAssignEnabled ? "translate-x-9" : "translate-x-1",
+                    "inline-block h-6 w-6 transform rounded-full bg-white shadow-xs transition-transform",
+                    isAutoAssignEnabled ? "translate-x-7" : "translate-x-1",
                   )}
                 />
               </button>
@@ -188,73 +171,70 @@ const AIAssignmentPanel = () => {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="rounded-2xl border border-card-border bg-card/95 card-gradient p-4 shadow-[0_8px_22px_rgba(15,23,42,0.05)]">
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
-                Total Assignments
-              </p>
-              <p className="mt-2 text-3xl font-black text-foreground">
-                {stats.total}
-              </p>
-            </div>
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-brand/10 text-brand">
-              <CheckCircle2 className="h-5 w-5" />
-            </div>
+      {/* 3 Colorful Gradient KPI Cards */}
+      <div className="grid grid-cols-3 gap-2.5 sm:gap-4 min-w-0">
+        <div className="rounded-[1.35rem] border border-[#60A5FA]/35 bg-gradient-to-b from-[#FAF9F6] via-[#F2F8FE] to-[#DCEBFF] p-3 sm:p-5 flex items-center justify-between gap-2 shadow-[var(--shadow-card)] min-w-0">
+          <div className="min-w-0">
+            <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#1E3A8A] truncate">
+              Total Log
+            </p>
+            <p className="mt-1.5 text-xl sm:text-3xl font-extrabold text-[#0F172A] tabular-nums">
+              {stats.total}
+            </p>
           </div>
+          <span className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-[#3B82F6] text-white flex items-center justify-center shrink-0">
+            <CheckCircle2 className="h-4 w-4 sm:h-5 sm:w-5" />
+          </span>
         </div>
 
-        <div className="rounded-2xl border border-card-border bg-card/95 card-gradient p-4 shadow-[0_8px_22px_rgba(15,23,42,0.05)]">
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
-                High Confidence
-              </p>
-              <p className="mt-2 text-3xl font-black text-foreground">
-                {stats.successCount}
-              </p>
-            </div>
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-600">
-              <TrendingUp className="h-5 w-5" />
-            </div>
+        <div className="rounded-[1.35rem] border border-[#34D399]/35 bg-gradient-to-b from-[#FAF9F6] via-[#F3FCF7] to-[#D1FAE5] p-3 sm:p-5 flex items-center justify-between gap-2 shadow-[var(--shadow-card)] min-w-0">
+          <div className="min-w-0">
+            <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#065F46] truncate">
+              Akurasi Tinggi
+            </p>
+            <p className="mt-1.5 text-xl sm:text-3xl font-extrabold text-[#0F172A] tabular-nums">
+              {stats.successCount}
+            </p>
           </div>
+          <span className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-[#22C55E] text-white flex items-center justify-center shrink-0">
+            <TrendingUp className="h-4 w-4 sm:h-5 sm:w-5" />
+          </span>
         </div>
 
-        <div className="rounded-2xl border border-card-border bg-card/95 card-gradient p-4 shadow-[0_8px_22px_rgba(15,23,42,0.05)]">
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
-                Avg Confidence
-              </p>
-              <p className="mt-2 text-3xl font-black text-foreground">
-                {stats.avgConfidence}%
-              </p>
-            </div>
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-500/10 text-amber-600">
-              <AlertCircle className="h-5 w-5" />
-            </div>
+        <div className="rounded-[1.35rem] border border-[#FDBA74]/40 bg-gradient-to-b from-[#FAF9F6] via-[#FFF8F1] to-[#FFEDD5] p-3 sm:p-5 flex items-center justify-between gap-2 shadow-[var(--shadow-card)] min-w-0">
+          <div className="min-w-0">
+            <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#9A3412] truncate">
+              Rata Confidence
+            </p>
+            <p className="mt-1.5 text-xl sm:text-3xl font-extrabold text-[#0F172A] tabular-nums">
+              {stats.avgConfidence}%
+            </p>
           </div>
+          <span className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-[#F58220] text-white flex items-center justify-center shrink-0">
+            <AlertCircle className="h-4 w-4 sm:h-5 sm:w-5" />
+          </span>
         </div>
       </div>
 
-      <div className="rounded-[1.5rem] border border-card-border bg-card/95 card-gradient p-5 md:p-6 shadow-[0_10px_28px_rgba(15,23,42,0.06)]">
-        <div className="mb-4 flex items-center justify-between gap-4">
-          <div>
-            <h3 className="text-lg font-black tracking-tight text-foreground">
-              Recent Assignments
-            </h3>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Riwayat pemetaan transaksi Telegram ke dompet.
+      {/* Recent Logs Card */}
+      <div className="surface-card-lg p-5 sm:p-6 min-w-0">
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h4 className="text-base sm:text-lg font-extrabold tracking-tight text-text-main truncate">
+              Riwayat Pemetaan AI Terbaru
+            </h4>
+            <p className="mt-0.5 text-xs text-text-muted truncate">
+              Log pemilihan dompet otomatis oleh mesin AI
             </p>
           </div>
           <button
+            type="button"
             onClick={fetchAssignmentLogs}
             disabled={isLoadingLogs}
-            className="inline-flex items-center gap-2 rounded-full border border-primary/15 bg-primary/10 px-4 py-2 text-sm font-semibold text-primary transition-colors hover:bg-primary/15 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-full border border-card-border bg-card-alt px-3.5 py-2 text-xs font-bold text-text-main transition-colors hover:border-[#D96B27]/50 disabled:opacity-50 cursor-pointer shrink-0"
           >
             <RotateCw
-              className={cn("w-4 h-4", isLoadingLogs && "animate-spin")}
+              className={cn("w-3.5 h-3.5 text-[#D96B27]", isLoadingLogs && "animate-spin")}
             />
             Refresh
           </button>
@@ -262,18 +242,18 @@ const AIAssignmentPanel = () => {
 
         {isLoadingLogs && (
           <div className="py-10 text-center">
-            <p className="text-sm text-muted-foreground">Loading logs...</p>
+            <p className="text-sm text-text-muted">Memuat log AI...</p>
           </div>
         )}
 
         {!isLoadingLogs && logs.length === 0 && (
-          <div className="py-10 text-center text-muted-foreground">
-            No assignment logs yet. Transactions from Telegram will appear here.
+          <div className="py-10 text-center rounded-2xl border border-dashed border-card-border bg-card-alt/50 text-xs sm:text-sm text-text-muted">
+            Belum ada log assignment. Pemetaan transaksi oleh AI akan tampil di sini.
           </div>
         )}
 
         {!isLoadingLogs && logs.length > 0 && (
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             {logs.map((log) => {
               const badge = getMethodBadge(log.method);
               const isExpanded = expandedLogId === log.id;
@@ -282,49 +262,48 @@ const AIAssignmentPanel = () => {
               return (
                 <div
                   key={log.id}
-                  className="overflow-hidden rounded-2xl border border-card-border bg-background/60 transition-all hover:-translate-y-[1px] hover:shadow-[0_8px_20px_rgba(15,23,42,0.05)]"
+                  className="overflow-hidden rounded-2xl border border-card-border bg-card-alt/65 transition-all hover:bg-card"
                 >
                   <button
+                    type="button"
                     onClick={() => setExpandedLogId(isExpanded ? null : log.id)}
-                    className="flex w-full items-center justify-between gap-4 px-4 py-4 text-left transition-colors hover:bg-accent/40"
+                    className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors cursor-pointer"
                   >
                     <div className="flex min-w-0 flex-1 items-center gap-3">
                       <span
                         className={cn(
-                          "shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold tracking-wide",
+                          "shrink-0 rounded-full px-2.5 py-1 text-[10px] font-extrabold tracking-wide",
                           badge.color,
                         )}
                       >
-                        {badge.icon} {badge.label}
+                        {badge.label}
                       </span>
                       <div className="min-w-0">
-                        <p className="truncate font-semibold text-foreground">
+                        <p className="truncate text-xs sm:text-sm font-bold text-text-main">
                           {log.type === "expense" ? "Pengeluaran" : "Pemasukan"}{" "}
                           {toRp(log.amount)}
                         </p>
-                        <p className="truncate text-xs text-muted-foreground">
-                          {log.description}
+                        <p className="truncate text-xs text-text-muted">
+                          {log.description || log.category}
                         </p>
                       </div>
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-3">
+                    <div className="flex shrink-0 items-center gap-2.5">
                       <div
                         className={cn(
-                          "rounded-full border px-2.5 py-1 text-xs font-bold",
+                          "rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold tabular-nums",
                           getConfidenceTone(confidence),
                         )}
                       >
                         {(confidence * 100).toFixed(0)}%
                       </div>
-                      <div className="text-right">
-                        <p className="text-xs font-semibold text-foreground">
-                          {new Date(log.createdAt).toLocaleDateString("id-ID")}
-                        </p>
-                      </div>
+                      <p className="hidden sm:block text-xs font-semibold text-text-soft tabular-nums">
+                        {new Date(log.createdAt).toLocaleDateString("id-ID")}
+                      </p>
                       <ChevronDown
                         className={cn(
-                          "w-5 h-5 text-muted-foreground transition-transform",
+                          "w-4 h-4 text-text-muted transition-transform",
                           isExpanded && "rotate-180",
                         )}
                       />
@@ -332,38 +311,38 @@ const AIAssignmentPanel = () => {
                   </button>
 
                   {isExpanded && (
-                    <div className="space-y-3 border-t border-card-border bg-accent/20 px-4 py-4">
-                      <div className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
+                    <div className="space-y-3 border-t border-card-border bg-card px-4 py-4">
+                      <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
                         <div>
-                          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
-                            Category
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
+                            Kategori
                           </p>
-                          <p className="font-medium text-foreground">
+                          <p className="font-bold text-text-main mt-0.5">
                             {log.category}
                           </p>
                         </div>
                         <div>
-                          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
-                            Wallet
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
+                            Dompet Terpilih
                           </p>
-                          <p className="font-medium text-foreground">
-                            ID: {log.chosenWalletId}
+                          <p className="font-bold text-text-main mt-0.5">
+                            ID #{log.chosenWalletId}
                           </p>
                         </div>
                         <div className="sm:col-span-2">
-                          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
-                            Reason
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
+                            Alasan AI
                           </p>
-                          <p className="font-medium leading-6 text-foreground">
+                          <p className="font-medium leading-relaxed text-text-soft mt-0.5">
                             {log.reason}
                           </p>
                         </div>
                       </div>
 
                       {log.candidates && log.candidates.length > 0 && (
-                        <div className="rounded-xl border border-card-border bg-background/70 p-3">
-                          <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
-                            Candidates Scored
+                        <div className="rounded-xl border border-card-border bg-card-alt/60 p-3">
+                          <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-text-muted">
+                            Kandidat Dompet
                           </p>
                           <div className="space-y-1">
                             {log.candidates.slice(0, 3).map((c, idx) => (
@@ -371,10 +350,10 @@ const AIAssignmentPanel = () => {
                                 key={idx}
                                 className="flex justify-between text-xs"
                               >
-                                <span className="font-medium text-foreground">
+                                <span className="font-semibold text-text-main">
                                   {c.name}
                                 </span>
-                                <span className="font-semibold text-muted-foreground">
+                                <span className="font-bold text-text-soft tabular-nums">
                                   {(Number(c.confidence) * 100).toFixed(0)}%
                                 </span>
                               </div>
@@ -389,15 +368,6 @@ const AIAssignmentPanel = () => {
             })}
           </div>
         )}
-      </div>
-
-      <div className="rounded-2xl border border-card-border bg-accent/20 p-4 md:p-5">
-        <p className="text-sm leading-6 text-foreground">
-          <strong>💡 How it works:</strong> AI membaca transaksi Telegram,
-          memberi skor kecocokan ke dompet yang ada, lalu otomatis memasangkan
-          kalau keyakinannya cukup tinggi. Kalau belum, transaksi masuk review
-          manual.
-        </p>
       </div>
     </div>
   );

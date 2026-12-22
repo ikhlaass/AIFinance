@@ -21,53 +21,69 @@ ChartJS.register(
   Filler,
 );
 
-const TREND_CACHE_TTL_MS = 2 * 60 * 1000;
-let trendCache = null;
-
 function buildTrendData(data) {
+  const values = data.map((d) => Number(d.total) || 0);
+  const avg =
+    values.length > 0
+      ? Math.round(values.reduce((s, v) => s + v, 0) / values.length)
+      : 0;
+
   return {
     labels: data.map((d) => d.date),
     datasets: [
       {
         fill: true,
         label: "Pengeluaran",
-        data: data.map((d) => Number(d.total)),
-        borderColor: "#4f46e5",
+        data: values,
+        borderColor: "#F58220",
         backgroundColor: (context) => {
           const ctx = context.chart.ctx;
-          const gradient = ctx.createLinearGradient(0, 0, 0, 250);
-          gradient.addColorStop(0, "rgba(79, 70, 229, 0.45)");
-          gradient.addColorStop(1, "rgba(79, 70, 229, 0.0)");
+          const height = context.chart.height || 240;
+          const gradient = ctx.createLinearGradient(0, 0, 0, height);
+          gradient.addColorStop(0, "rgba(245, 130, 32, 0.36)");
+          gradient.addColorStop(0.65, "rgba(251, 191, 36, 0.14)");
+          gradient.addColorStop(1, "rgba(245, 130, 32, 0.0)");
           return gradient;
         },
-        borderWidth: 3,
-        pointBackgroundColor: "#4f46e5",
-        pointBorderColor: "#ffffff",
+        borderWidth: 2.5,
+        pointBackgroundColor: "#F58220",
+        pointBorderColor: "#FFFFFF",
         pointBorderWidth: 2,
         pointRadius: 0,
         pointHoverRadius: 6,
-        tension: 0.4,
+        tension: 0.42,
         cubicInterpolationMode: "monotone",
+      },
+      {
+        fill: false,
+        label: "Rata-rata",
+        data: values.map(() => avg),
+        borderColor: "rgba(59, 130, 246, 0.45)",
+        borderWidth: 1.5,
+        borderDash: [5, 5],
+        pointRadius: 0,
+        pointHoverRadius: 0,
       },
     ],
   };
 }
 
-const TrendChart = React.memo(() => {
-  const [chartData, setChartData] = React.useState({
-    labels: [],
-    datasets: [],
-  });
+const formatAxisRp = (val) => {
+  const n = Number(val) || 0;
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(".", ",")}jt`;
+  if (n >= 1_000) return `${Math.round(n / 1_000)}rb`;
+  return `${n}`;
+};
 
-  // Ambil warna dari variabel CSS sistem agar sinkron dengan Dark Mode
-  const textColor = React.useMemo(() => {
-    if (typeof window === "undefined") return "#94a3b8";
-    return (
-      getComputedStyle(document.documentElement)
-        .getPropertyValue("--text-muted")
-        .trim() || "#94a3b8"
-    );
-  }, []);
+const TrendChart = React.memo(() => {
+  const [rawData, setRawData] = React.useState([]);
+
+  const chartData = React.useMemo(() => {
+    if (!rawData || rawData.length === 0) {
+      return { labels: [], datasets: [] };
+    }
+    return buildTrendData(rawData);
+  }, [rawData]);
 
   const options = React.useMemo(
     () => ({
@@ -78,24 +94,24 @@ const TrendChart = React.memo(() => {
         tooltip: {
           mode: "index",
           intersect: false,
-          backgroundColor: "rgba(15, 23, 42, 0.9)",
-          titleColor: "#cbd5e1",
-          bodyColor: "#ffffff",
-          padding: 12,
-          cornerRadius: 12,
-          displayColors: false,
+          backgroundColor: "#1C1917",
+          titleColor: "#FDE68A",
+          bodyColor: "#FFFFFF",
+          titleFont: { weight: "700", size: 11 },
+          bodyFont: { weight: "800", size: 12 },
+          padding: 10,
+          cornerRadius: 10,
+          displayColors: true,
           callbacks: {
             label: function (context) {
-              let label = context.dataset.label || "";
-              if (label) label += ": ";
-              if (context.parsed.y !== null) {
-                label += new Intl.NumberFormat("id-ID", {
-                  style: "currency",
-                  currency: "IDR",
-                  minimumFractionDigits: 0,
-                }).format(context.parsed.y);
-              }
-              return label;
+              const label = context.dataset.label || "";
+              if (context.parsed.y === null) return label;
+              const formatted = new Intl.NumberFormat("id-ID", {
+                style: "currency",
+                currency: "IDR",
+                minimumFractionDigits: 0,
+              }).format(context.parsed.y);
+              return ` ${label}: ${formatted}`;
             },
           },
         },
@@ -103,38 +119,37 @@ const TrendChart = React.memo(() => {
       scales: {
         x: {
           grid: { display: false, drawBorder: false },
-          ticks: { color: textColor, font: { size: 10, weight: "bold" } },
+          ticks: {
+            color: "#78716C",
+            font: { size: 10, weight: "700" },
+            maxTicksLimit: 6,
+          },
           border: { display: false },
         },
         y: {
-          grid: { display: false, drawBorder: false },
+          grid: {
+            color: "rgba(28, 25, 23, 0.06)",
+            drawBorder: false,
+          },
           border: { display: false },
-          ticks: { display: false },
+          ticks: {
+            color: "#78716C",
+            font: { size: 10, weight: "600" },
+            maxTicksLimit: 5,
+            callback: (val) => formatAxisRp(val),
+          },
         },
       },
     }),
-    [textColor],
+    [],
   );
 
-  React.useEffect(() => {
-    const now = Date.now();
-    if (trendCache && now - trendCache.fetchedAt < TREND_CACHE_TTL_MS) {
-      setChartData(trendCache.chartData);
-      return;
-    }
-
-    const controller = new AbortController();
-
-    fetch("/api/trends", { signal: controller.signal })
+  const fetchTrends = React.useCallback((signal) => {
+    fetch("/api/trends", { signal })
       .then((res) => res.json())
       .then((data) => {
-        if (!data.error && data.length > 0) {
-          const nextData = buildTrendData(data);
-          trendCache = {
-            chartData: nextData,
-            fetchedAt: now,
-          };
-          setChartData(nextData);
+        if (!data.error && Array.isArray(data)) {
+          setRawData(data);
         }
       })
       .catch((err) => {
@@ -142,17 +157,27 @@ const TrendChart = React.memo(() => {
           console.error("Error fetching trend:", err);
         }
       });
-
-    return () => controller.abort();
   }, []);
 
+  React.useEffect(() => {
+    const controller = new AbortController();
+    fetchTrends(controller.signal);
+
+    const handleChange = () => fetchTrends();
+    document.addEventListener("portfolio-changed", handleChange);
+    return () => {
+      controller.abort();
+      document.removeEventListener("portfolio-changed", handleChange);
+    };
+  }, [fetchTrends]);
+
   return (
-    <div className="h-[250px] w-full">
+    <div className="h-[225px] sm:h-[245px] w-full flex-1">
       {chartData.labels.length > 0 ? (
-        <Line options={options} data={chartData} />
+        <Line data={chartData} options={options} />
       ) : (
-        <div className="w-full h-full flex justify-center items-center text-xs text-text-muted">
-          Loading chart / Belum ada data tren...
+        <div className="h-full w-full flex items-center justify-center text-xs text-text-muted">
+          Belum ada data tren pengeluaran 30 hari terakhir.
         </div>
       )}
     </div>

@@ -1,0 +1,29 @@
+{
+  "appId": "com.aifinance.app",
+  "appName": "AIFinance",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "http",
+    "iosScheme": "capacitor",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true,
+    "backgroundColor": "#ECEAE4"
+  },
+  "ios": {
+    "contentInset": "automatic",
+    "backgroundColor": "#ECEAE4"
+  },
+  "plugins": {
+    "StatusBar": {
+      "style": "LIGHT",
+      "backgroundColor": "#ECEAE4"
+    },
+    "SplashScreen": {
+      "launchShowDuration": 900,
+      "backgroundColor": "#ECEAE4",
+      "showSpinner": false
+    }
+  }
+}

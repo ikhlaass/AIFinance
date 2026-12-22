@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useEffect, useState } from "react";
+import React, { lazy, Suspense, useEffect } from "react";
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
 import Layout from "./components/Layout";
 
@@ -25,24 +25,19 @@ const RouteFallback = () => (
 );
 
 function App() {
-  const [theme, setTheme] = useState(localStorage.getItem("theme") || "light");
-
   useEffect(() => {
     if (window.Telegram && window.Telegram.WebApp) {
       window.Telegram.WebApp.ready();
       window.Telegram.WebApp.expand();
     }
 
-    localStorage.setItem("theme", theme);
-    if (theme === "dark") {
-      document.documentElement.classList.add("dark");
-    } else {
-      document.documentElement.classList.remove("dark");
-    }
-  }, [theme]);
+    // Ensure a single unified warm theme without stale dark/purple classes
+    document.documentElement.classList.remove("dark");
+    document.documentElement.removeAttribute("data-theme");
+    localStorage.removeItem("theme");
+  }, []);
 
   useEffect(() => {
-    // Warm up secondary route chunks after initial UI becomes idle.
     const prefetchRoutes = () => {
       loadTransactions();
       loadAssets();
@@ -66,25 +61,18 @@ function App() {
     return () => window.clearTimeout(timeoutId);
   }, []);
 
-  const toggleTheme = () => {
-    setTheme((prev) => (prev === "dark" ? "light" : "dark"));
-  };
-
   return (
     <Router>
-      <div className="w-full h-full transition-colors duration-300">
-        <Layout theme={theme} toggleTheme={toggleTheme}>
+      <div className="w-full h-full">
+        <Layout>
           <Suspense fallback={<RouteFallback />}>
             <Routes>
-              <Route path="/" element={<Dashboard theme={theme} />} />
-              <Route
-                path="/transactions"
-                element={<Transactions theme={theme} />}
-              />
-              <Route path="/assets" element={<Assets theme={theme} />} />
-              <Route path="/debts" element={<Debts theme={theme} />} />
-              <Route path="/reports" element={<Reports theme={theme} />} />
-              <Route path="/settings" element={<Settings theme={theme} />} />
+              <Route path="/" element={<Dashboard />} />
+              <Route path="/transactions" element={<Transactions />} />
+              <Route path="/assets" element={<Assets />} />
+              <Route path="/debts" element={<Debts />} />
+              <Route path="/reports" element={<Reports />} />
+              <Route path="/settings" element={<Settings />} />
             </Routes>
           </Suspense>
         </Layout>

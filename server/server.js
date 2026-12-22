@@ -30,7 +30,17 @@ const CURATED_TICKER_SUGGESTIONS = [
 ];
 
 const toIso = (value) => new Date(value).toISOString();
-const toDateOnly = (value) => new Date(value).toISOString().split("T")[0];
+const toDateOnly = (value) => {
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.trim())) {
+    return value.trim();
+  }
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  }
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
 const roundMoney = (value) => Math.round((Number(value) || 0) * 100) / 100;
 
 function parseReportPeriod(period, startDate, endDate) {
@@ -232,8 +242,26 @@ async function getMarketQuoteInIdr(ticker, options = {}) {
   }
 }
 
+app.set("trust proxy", 1);
 app.use(cors());
 app.use(express.json({ limit: "10mb" })); // Prevent DoS via large payloads
+
+app.get("/", (req, res) => {
+  res.json({
+    service: "AIFinance API",
+    status: "ok",
+    database: db.isPostgres ? "supabase-postgres" : "local-mysql",
+  });
+});
+
+app.get("/health", async (req, res) => {
+  try {
+    await db.query("SELECT 1");
+    res.json({ ok: true, database: db.isPostgres ? "postgres" : "mysql" });
+  } catch (err) {
+    res.status(503).json({ ok: false, error: err.message });
+  }
+});
 
 // Rate limiting
 const limiter = rateLimit({
@@ -815,38 +843,37 @@ app.get("/api/ai/assignment-logs", async (req, res) => {
 });
 
 async function getOrCreateUserSettings(userId = 1) {
+  const [rows] = await db.query(
+    `SELECT monthly_budget, annual_investment_target, language
+     FROM user_settings WHERE user_id = ? LIMIT 1`,
+    [userId],
+  );
+  if (rows.length > 0) return rows[0];
+
   await ensureUserSettingsTable();
   await db.query(
     `INSERT INTO user_settings (user_id) VALUES (?)
      ON DUPLICATE KEY UPDATE user_id = user_id`,
     [userId],
   );
-  const [rows] = await db.query(
-    `SELECT monthly_budget, annual_investment_target, language
-     FROM user_settings WHERE user_id = ? LIMIT 1`,
-    [userId],
-  );
-  return (
-    rows[0] || {
-      monthly_budget: 0,
-      annual_investment_target: 0,
-      language: "id",
-    }
-  );
+  return {
+    monthly_budget: 0,
+    annual_investment_target: 0,
+    language: "id",
+  };
 }
 
 app.get("/api/settings/overview", async (req, res) => {
   try {
-    const [userRows] = await db.query(
-      `SELECT id, name, email FROM users WHERE id = 1 LIMIT 1`,
-    );
+    const [[userRows], settings] = await Promise.all([
+      db.query(`SELECT id, name, email FROM users WHERE id = 1 LIMIT 1`),
+      getOrCreateUserSettings(1),
+    ]);
     const user = userRows[0] || {
       id: 1,
       name: "User",
       email: "",
     };
-
-    const settings = await getOrCreateUserSettings(1);
 
     res.json({
       user: {
@@ -963,62 +990,82 @@ app.post(
 
 app.get("/api/dashboard/summary", async (req, res) => {
   try {
-    const [transactionCountResult] = await db.query(
-      `SELECT COUNT(*) as total FROM transactions WHERE user_id = 1`,
-    );
-    const [incomeResult] = await db.query(
-      `SELECT SUM(amount) as total FROM transactions WHERE user_id = 1 AND type = 'income'`,
-    );
-    const [expenseResult] = await db.query(
-      `SELECT SUM(amount) as total FROM transactions WHERE user_id = 1 AND type = 'expense'`,
-    );
+    const [
+      [transactionCountResult],
+      [incomeResult],
+      [expenseResult],
+      [walletResult],
+      [debtResult],
+      [assetRows],
+    ] = await Promise.all([
+      db.query(`SELECT COUNT(*) as total FROM transactions WHERE user_id = 1`),
+      db.query(
+        `SELECT COALESCE(SUM(amount), 0) as total FROM transactions 
+         WHERE user_id = 1 AND type = 'income' 
+           AND YEAR(transaction_date) = YEAR(CURRENT_DATE()) 
+           AND MONTH(transaction_date) = MONTH(CURRENT_DATE())`,
+      ),
+      db.query(
+        `SELECT COALESCE(SUM(amount), 0) as total FROM transactions 
+         WHERE user_id = 1 AND type = 'expense' 
+           AND YEAR(transaction_date) = YEAR(CURRENT_DATE()) 
+           AND MONTH(transaction_date) = MONTH(CURRENT_DATE())`,
+      ),
+      db.query(
+        `SELECT COALESCE(SUM(balance), 0) as total FROM wallets WHERE user_id = 1 AND is_active = 1`,
+      ),
+      db.query(
+        `SELECT COALESCE(SUM(remaining_amount), 0) as total FROM debts WHERE user_id = 1 AND status = 'active'`,
+      ),
+      db.query(
+        `SELECT type, ticker, quantity, total_value, purchase_price FROM assets WHERE user_id = 1`,
+      ),
+    ]);
 
-    // Pemasukan dan Pengeluaran (Berdasarkan Transaksi Nyata)
-    const income = Number(incomeResult[0].total) || 0;
-    const expense = Number(expenseResult[0].total) || 0;
-
-    // Kalkulasi Total Uang Tunai (Berdasarkan Saldo Nyata di Dompet)
-    const [walletResult] = await db.query(
-      `SELECT SUM(balance) as total FROM wallets WHERE user_id = 1 AND is_active = 1`,
-    );
+    const income = Number(incomeResult[0]?.total) || 0;
+    const expense = Number(expenseResult[0]?.total) || 0;
     const cashBalance = Number(walletResult[0]?.total) || 0;
+    const totalLiabilities = Number(debtResult[0]?.total) || 0;
 
-    // Tambah Nilai Aset ke Net Worth
-    const [assetRows] = await db.query(
-      `SELECT type, ticker, quantity, total_value, purchase_price FROM assets WHERE user_id = 1`,
-    );
     let totalAssetsVal = 0;
     let marketAssetsVal = 0;
     let staticAssetsVal = 0;
     let marketAssetsCount = 0;
     let staticAssetsCount = 0;
 
-    for (const asset of assetRows) {
-      if (asset.type === "market" && asset.ticker) {
-        marketAssetsCount += 1;
-        try {
-          const { unitPriceIdr } = await getMarketQuoteInIdr(asset.ticker);
-          const assetValue = unitPriceIdr * Number(asset.quantity);
-          marketAssetsVal += assetValue;
-          totalAssetsVal += assetValue;
-        } catch (e) {
-          const fallbackValue =
-            Number(asset.purchase_price) * Number(asset.quantity);
-          marketAssetsVal += fallbackValue;
-          totalAssetsVal += fallbackValue;
+    const quoteValues = await Promise.all(
+      assetRows.map(async (asset) => {
+        if (asset.type === "market" && asset.ticker) {
+          const qty = Number(asset.quantity) || 0;
+          if (qty <= 0) return { kind: "skip", value: 0 };
+          try {
+            const { unitPriceIdr } = await getMarketQuoteInIdr(asset.ticker);
+            return { kind: "market", value: unitPriceIdr * qty };
+          } catch {
+            return { kind: "market", value: Number(asset.purchase_price) * qty };
+          }
         }
-      } else {
+        const assetValue = Number(asset.total_value) || 0;
+        if (assetValue <= 0) return { kind: "skip", value: 0 };
+        return { kind: "static", value: assetValue };
+      }),
+    );
+
+    for (const q of quoteValues) {
+      if (q.kind === "market") {
+        marketAssetsCount += 1;
+        marketAssetsVal += q.value;
+        totalAssetsVal += q.value;
+      } else if (q.kind === "static") {
         staticAssetsCount += 1;
-        const assetValue = Number(asset.total_value);
-        staticAssetsVal += assetValue;
-        totalAssetsVal += assetValue;
+        staticAssetsVal += q.value;
+        totalAssetsVal += q.value;
       }
     }
 
     const net_cash_flow = income - expense;
-    const net_worth = cashBalance + totalAssetsVal;
+    const net_worth = cashBalance + totalAssetsVal - totalLiabilities;
 
-    // Response yang Jujur & Akurat (WAJIB SINKRON)
     res.json({
       transactions_count: Number(transactionCountResult[0]?.total) || 0,
       income,
@@ -1026,6 +1073,7 @@ app.get("/api/dashboard/summary", async (req, res) => {
       net_cash_flow,
       cash_balance: cashBalance,
       total_assets_val: totalAssetsVal,
+      total_liabilities: totalLiabilities,
       market_assets_val: marketAssetsVal,
       static_assets_val: staticAssetsVal,
       market_assets_count: marketAssetsCount,
@@ -1033,7 +1081,7 @@ app.get("/api/dashboard/summary", async (req, res) => {
       net_worth,
     });
   } catch (err) {
-    return res.status(500).json({ error: err.message, stack: err.stack });
+    return handleApiError(req, res, err, "Gagal memuat ringkasan dashboard");
   }
 });
 
@@ -1060,7 +1108,7 @@ app.get("/api/wallets", async (req, res) => {
     );
     res.json(rows);
   } catch (err) {
-    return res.status(500).json({ error: err.message, stack: err.stack });
+    return handleApiError(req, res, err, "Terjadi kesalahan pada server");
   }
 });
 
@@ -1117,7 +1165,7 @@ app.post(
 
       res.json({ success: true });
     } catch (err) {
-      return res.status(500).json({ error: err.message, stack: err.stack });
+      return handleApiError(req, res, err, "Terjadi kesalahan pada server");
     }
   },
 );
@@ -1162,7 +1210,7 @@ app.get("/api/transactions", async (req, res) => {
     const [rows] = await db.query(query, params);
     res.json(rows);
   } catch (err) {
-    return res.status(500).json({ error: err.message, stack: err.stack });
+    return handleApiError(req, res, err, "Terjadi kesalahan pada server");
   }
 });
 
@@ -1207,6 +1255,9 @@ app.post(
       } = req.body;
       const amountNum = Number(amount);
       const walletIdNum = Number(wallet_id);
+      const finalCategory = String(category || "").trim() || "Lainnya";
+      const finalDescription = String(description || "").trim();
+      const finalDate = toDateOnly(transaction_date || new Date());
 
       await connection.beginTransaction();
 
@@ -1223,7 +1274,7 @@ app.post(
       const [result] = await connection.query(
         `INSERT INTO transactions (user_id, wallet_id, type, amount, category, description, transaction_date) 
          VALUES (1, ?, ?, ?, ?, ?, ?)`,
-        [walletIdNum, type, amountNum, category, description, transaction_date],
+        [walletIdNum, type, amountNum, finalCategory, finalDescription, finalDate],
       );
 
       // Update Wallet Balance
@@ -1238,7 +1289,73 @@ app.post(
       res.json({ success: true, id: result.insertId });
     } catch (err) {
       await connection.rollback();
-      return res.status(500).json({ error: err.message, stack: err.stack });
+      return handleApiError(req, res, err, "Gagal menyimpan transaksi");
+    } finally {
+      connection.release();
+    }
+  },
+);
+
+app.post(
+  "/api/transactions/import",
+  strictLimiter,
+  body("rows").isArray({ min: 1, max: 500 }).withMessage("Minimal 1 baris transaksi (maks 500)"),
+  validateRequest,
+  async (req, res) => {
+    const connection = await db.getConnection();
+    try {
+      const { rows } = req.body;
+      await connection.beginTransaction();
+
+      const [walletRows] = await connection.query(
+        `SELECT id, name FROM wallets WHERE user_id = 1 AND is_active = 1`,
+      );
+      if (walletRows.length === 0) {
+        await connection.rollback();
+        return res.status(400).json({ error: "Buat minimal 1 dompet terlebih dahulu sebelum impor." });
+      }
+
+      const defaultWallet = walletRows[0];
+      let importedCount = 0;
+      let skippedCount = 0;
+
+      for (const item of rows) {
+        const type = String(item?.type || "").toLowerCase().trim() === "income" ? "income" : "expense";
+        const amount = Number(item?.amount || 0);
+        if (!Number.isFinite(amount) || amount <= 0) {
+          skippedCount += 1;
+          continue;
+        }
+
+        const dateStr = toDateOnly(item?.date || new Date());
+        const category = String(item?.category || "Lainnya").trim().slice(0, 50) || "Lainnya";
+        const description = String(item?.description || "").trim().slice(0, 500);
+        const walletName = String(item?.walletName || item?.wallet_name || "").trim().toLowerCase();
+
+        const matchedWallet = walletName
+          ? walletRows.find((w) => w.name.toLowerCase() === walletName || w.name.toLowerCase().includes(walletName))
+          : null;
+        const targetWalletId = matchedWallet ? matchedWallet.id : defaultWallet.id;
+
+        await connection.query(
+          `INSERT INTO transactions (user_id, wallet_id, type, amount, category, description, transaction_date)
+           VALUES (1, ?, ?, ?, ?, ?, ?)`,
+          [targetWalletId, type, amount, category, description, dateStr],
+        );
+
+        const delta = type === "income" ? amount : -amount;
+        await connection.query(
+          `UPDATE wallets SET balance = balance + ? WHERE id = ?`,
+          [delta, targetWalletId],
+        );
+        importedCount += 1;
+      }
+
+      await connection.commit();
+      return res.json({ success: true, importedCount, skippedCount });
+    } catch (err) {
+      await connection.rollback();
+      return handleApiError(req, res, err, "Gagal mengimpor CSV transaksi");
     } finally {
       connection.release();
     }
@@ -1260,11 +1377,11 @@ app.delete(
 
       // Get transaction details first for balance correction
       const [rows] = await connection.query(
-        `SELECT type, amount, wallet_id FROM transactions WHERE id = ? AND user_id = 1`,
+        `SELECT type, amount, wallet_id, debt_id, asset_id, category FROM transactions WHERE id = ? AND user_id = 1`,
         [txId],
       );
       if (rows.length > 0) {
-        const { type, amount, wallet_id } = rows[0];
+        const { type, amount, wallet_id, debt_id, asset_id, category } = rows[0];
         const balanceChange = type === "income" ? -amount : amount;
 
         // Revert Wallet Balance
@@ -1272,6 +1389,38 @@ app.delete(
           `UPDATE wallets SET balance = balance + ? WHERE id = ?`,
           [balanceChange, wallet_id],
         );
+
+        // Revert Asset value if deleting an asset withdrawal on custom asset
+        if (asset_id && category === "Penjualan Aset" && type === "income") {
+          await connection.query(
+            `UPDATE assets SET total_value = total_value + ? WHERE id = ? AND user_id = 1 AND type = 'custom'`,
+            [amount, asset_id],
+          );
+        }
+
+        // Revert Debt jika transaksi ini terkait hutang/cicilan
+        if (debt_id) {
+          const [debtRows] = await connection.query(
+            `SELECT id, paid_amount, remaining_amount, elapsed_months FROM debts WHERE id = ? AND user_id = 1`,
+            [debt_id],
+          );
+          if (debtRows.length > 0) {
+            const d = debtRows[0];
+            const newPaid = Math.max(0, Number(d.paid_amount || 0) - Number(amount));
+            const newRemaining = Number(d.remaining_amount || 0) + Number(amount);
+            const newElapsed = Math.max(0, Number(d.elapsed_months || 0) - 1);
+            await connection.query(
+              `UPDATE debts SET paid_amount = ?, remaining_amount = ?, elapsed_months = ?, status = 'active' WHERE id = ?`,
+              [newPaid, newRemaining, newElapsed, debt_id],
+            );
+
+            // Hapus rekaman log cicilan terakhir yang sesuai
+            await connection.query(
+              `DELETE FROM debt_installments WHERE debt_id = ? AND user_id = 1 AND amount = ? ORDER BY id DESC LIMIT 1`,
+              [debt_id, amount],
+            );
+          }
+        }
 
         // Delete Transaction
         await connection.query(
@@ -1286,7 +1435,7 @@ app.delete(
       }
     } catch (err) {
       await connection.rollback();
-      return res.status(500).json({ error: err.message, stack: err.stack });
+      return handleApiError(req, res, err, "Terjadi kesalahan pada server");
     } finally {
       connection.release();
     }
@@ -1350,7 +1499,7 @@ app.put(
       }
 
       const [oldRows] = await connection.query(
-        `SELECT type, amount, wallet_id FROM transactions WHERE id = ? AND user_id = 1`,
+        `SELECT type, amount, wallet_id, debt_id FROM transactions WHERE id = ? AND user_id = 1`,
         [txId],
       );
       if (oldRows.length === 0) {
@@ -1374,6 +1523,25 @@ app.put(
         [applyChange, walletIdNum],
       );
 
+      // Sinkronisasi perubahan nominal cicilan hutang jika ada
+      if (oldTx.debt_id && amountNum !== Number(oldTx.amount)) {
+        const diff = amountNum - Number(oldTx.amount);
+        const [debtRows] = await connection.query(
+          `SELECT id, paid_amount, remaining_amount FROM debts WHERE id = ? AND user_id = 1`,
+          [oldTx.debt_id],
+        );
+        if (debtRows.length > 0) {
+          const d = debtRows[0];
+          const newPaid = Math.max(0, Number(d.paid_amount || 0) + diff);
+          const newRemaining = Math.max(0, Number(d.remaining_amount || 0) - diff);
+          const newStatus = newRemaining <= 0 ? "paid" : "active";
+          await connection.query(
+            `UPDATE debts SET paid_amount = ?, remaining_amount = ?, status = ? WHERE id = ?`,
+            [newPaid, newRemaining, newStatus, oldTx.debt_id],
+          );
+        }
+      }
+
       // Simpan perubahan ke transaksi
       await connection.query(
         `UPDATE transactions SET wallet_id=?, type=?, amount=?, category=?, description=?, transaction_date=? WHERE id=?`,
@@ -1393,7 +1561,7 @@ app.put(
       res.json({ success: true });
     } catch (err) {
       await connection.rollback();
-      return res.status(500).json({ error: err.message, stack: err.stack });
+      return handleApiError(req, res, err, "Terjadi kesalahan pada server");
     } finally {
       connection.release();
     }
@@ -1403,16 +1571,20 @@ app.put(
 app.get("/api/trends", async (req, res) => {
   try {
     const [rows] = await db.query(
-      `SELECT DATE_FORMAT(transaction_date, '%d/%m') as date, SUM(amount) as total 
-       FROM transactions 
-       WHERE user_id = 1 AND type = 'expense' 
-       GROUP BY transaction_date 
-       ORDER BY transaction_date ASC 
-       LIMIT 30`,
+      `SELECT DATE_FORMAT(raw_date, '%d/%m') as date, total
+       FROM (
+         SELECT transaction_date as raw_date, SUM(amount) as total
+         FROM transactions
+         WHERE user_id = 1 AND type = 'expense'
+         GROUP BY transaction_date
+         ORDER BY transaction_date DESC
+         LIMIT 30
+       ) recent
+       ORDER BY raw_date ASC`,
     );
     res.json(rows);
   } catch (err) {
-    return res.status(500).json({ error: err.message, stack: err.stack });
+    return handleApiError(req, res, err, "Gagal memuat tren pengeluaran");
   }
 });
 
@@ -1442,7 +1614,7 @@ app.get("/api/categories/:type", async (req, res) => {
     );
     res.json(rows);
   } catch (err) {
-    return res.status(500).json({ error: err.message, stack: err.stack });
+    return handleApiError(req, res, err, "Terjadi kesalahan pada server");
   }
 });
 
@@ -1453,126 +1625,130 @@ app.get("/api/reports/overview", async (req, res) => {
     const endDate = req.query.end_date;
     const range = parseReportPeriod(period, startDate, endDate);
 
-    const [incomeRows] = await db.query(
-      `SELECT COALESCE(SUM(amount), 0) AS total
-       FROM transactions
-       WHERE user_id = 1 AND type = 'income' AND transaction_date BETWEEN ? AND ?`,
-      [range.startDate, range.endDate],
-    );
+    const [
+      [incomeRows],
+      [expenseRows],
+      [investmentRows],
+      [walletRows],
+      [liabilityRows],
+      [assetRows],
+      [trendTxRows],
+      [trendInvestmentRows],
+      [incomeCategoryRows],
+      [expenseCategoryRows],
+      [merchantRows],
+    ] = await Promise.all([
+      db.query(
+        `SELECT COALESCE(SUM(amount), 0) AS total
+         FROM transactions
+         WHERE user_id = 1 AND type = 'income' AND transaction_date BETWEEN ? AND ?`,
+        [range.startDate, range.endDate],
+      ),
+      db.query(
+        `SELECT COALESCE(SUM(amount), 0) AS total
+         FROM transactions
+         WHERE user_id = 1 AND type = 'expense' AND transaction_date BETWEEN ? AND ?`,
+        [range.startDate, range.endDate],
+      ),
+      db.query(
+        `SELECT COALESCE(
+            SUM(
+              CASE
+                WHEN type = 'market' THEN quantity * purchase_price
+                ELSE total_value
+              END
+            ), 0
+          ) AS total
+         FROM assets
+         WHERE user_id = 1
+           AND DATE(COALESCE(transaction_date, created_at)) BETWEEN ? AND ?`,
+        [range.startDate, range.endDate],
+      ),
+      db.query(
+        `SELECT COALESCE(SUM(balance), 0) AS total
+         FROM wallets
+         WHERE user_id = 1 AND is_active = 1`,
+      ),
+      db.query(
+        `SELECT COALESCE(SUM(remaining_amount), 0) AS total
+         FROM debts
+         WHERE user_id = 1 AND status = 'active'`,
+      ),
+      db.query(
+        `SELECT type, ticker, quantity, total_value, purchase_price
+         FROM assets
+         WHERE user_id = 1`,
+      ),
+      db.query(
+        `SELECT DATE_FORMAT(transaction_date, '%Y-%m') AS ym,
+                SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END) AS income,
+                SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END) AS expense
+         FROM transactions
+         WHERE user_id = 1 AND transaction_date BETWEEN ? AND ?
+         GROUP BY ym
+         ORDER BY ym ASC`,
+        [range.startDate, range.endDate],
+      ),
+      db.query(
+        `SELECT DATE_FORMAT(DATE(COALESCE(transaction_date, created_at)), '%Y-%m') AS ym,
+                COALESCE(SUM(
+                  CASE
+                    WHEN type = 'market' THEN quantity * purchase_price
+                    ELSE total_value
+                  END
+                ), 0) AS investment
+         FROM assets
+         WHERE user_id = 1
+           AND DATE(COALESCE(transaction_date, created_at)) BETWEEN ? AND ?
+         GROUP BY ym
+         ORDER BY ym ASC`,
+        [range.startDate, range.endDate],
+      ),
+      db.query(
+        `SELECT category, COALESCE(SUM(amount), 0) AS total
+         FROM transactions
+         WHERE user_id = 1 AND type = 'income' AND transaction_date BETWEEN ? AND ?
+         GROUP BY category
+         ORDER BY total DESC
+         LIMIT 8`,
+        [range.startDate, range.endDate],
+      ),
+      db.query(
+        `SELECT category, COALESCE(SUM(amount), 0) AS total
+         FROM transactions
+         WHERE user_id = 1 AND type = 'expense' AND transaction_date BETWEEN ? AND ?
+         GROUP BY category
+         ORDER BY total DESC
+         LIMIT 8`,
+        [range.startDate, range.endDate],
+      ),
+      db.query(
+        `SELECT COALESCE(NULLIF(TRIM(description), ''), category, 'Lainnya') AS merchant,
+                COALESCE(SUM(amount), 0) AS total,
+                COUNT(*) AS count
+         FROM transactions
+         WHERE user_id = 1 AND type = 'expense' AND transaction_date BETWEEN ? AND ?
+         GROUP BY merchant
+         ORDER BY total DESC
+         LIMIT 8`,
+        [range.startDate, range.endDate],
+      ),
+    ]);
 
-    const [expenseRows] = await db.query(
-      `SELECT COALESCE(SUM(amount), 0) AS total
-       FROM transactions
-       WHERE user_id = 1 AND type = 'expense' AND transaction_date BETWEEN ? AND ?`,
-      [range.startDate, range.endDate],
-    );
-
-    const [investmentRows] = await db.query(
-      `SELECT COALESCE(
-          SUM(
-            CASE
-              WHEN type = 'market' THEN quantity * purchase_price
-              ELSE total_value
-            END
-          ), 0
-        ) AS total
-       FROM assets
-       WHERE user_id = 1
-         AND DATE(COALESCE(transaction_date, created_at)) BETWEEN ? AND ?`,
-      [range.startDate, range.endDate],
-    );
-
-    const [walletRows] = await db.query(
-      `SELECT COALESCE(SUM(balance), 0) AS total
-       FROM wallets
-       WHERE user_id = 1 AND is_active = 1`,
-    );
-
-    const [liabilityRows] = await db.query(
-      `SELECT COALESCE(SUM(remaining_amount), 0) AS total
-       FROM debts
-       WHERE user_id = 1 AND status = 'active'`,
-    );
-
-    const [assetRows] = await db.query(
-      `SELECT type, ticker, quantity, total_value, purchase_price
-       FROM assets
-       WHERE user_id = 1`,
-    );
-
-    let totalAssets = 0;
-    for (const asset of assetRows) {
-      if (asset.type === "market" && asset.ticker) {
-        try {
-          const { unitPriceIdr } = await getMarketQuoteInIdr(asset.ticker);
-          totalAssets += unitPriceIdr * Number(asset.quantity || 0);
-        } catch (err) {
-          totalAssets +=
-            Number(asset.purchase_price || 0) * Number(asset.quantity || 0);
+    const assetValues = await Promise.all(
+      assetRows.map(async (asset) => {
+        if (asset.type === "market" && asset.ticker) {
+          try {
+            const { unitPriceIdr } = await getMarketQuoteInIdr(asset.ticker);
+            return unitPriceIdr * Number(asset.quantity || 0);
+          } catch {
+            return Number(asset.purchase_price || 0) * Number(asset.quantity || 0);
+          }
         }
-      } else {
-        totalAssets += Number(asset.total_value || 0);
-      }
-    }
-
-    const [trendTxRows] = await db.query(
-      `SELECT DATE_FORMAT(transaction_date, '%Y-%m') AS ym,
-              SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END) AS income,
-              SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END) AS expense
-       FROM transactions
-       WHERE user_id = 1 AND transaction_date BETWEEN ? AND ?
-       GROUP BY ym
-       ORDER BY ym ASC`,
-      [range.startDate, range.endDate],
+        return Number(asset.total_value || 0);
+      }),
     );
-
-    const [trendInvestmentRows] = await db.query(
-      `SELECT DATE_FORMAT(DATE(COALESCE(transaction_date, created_at)), '%Y-%m') AS ym,
-              COALESCE(SUM(
-                CASE
-                  WHEN type = 'market' THEN quantity * purchase_price
-                  ELSE total_value
-                END
-              ), 0) AS investment
-       FROM assets
-       WHERE user_id = 1
-         AND DATE(COALESCE(transaction_date, created_at)) BETWEEN ? AND ?
-       GROUP BY ym
-       ORDER BY ym ASC`,
-      [range.startDate, range.endDate],
-    );
-
-    const [incomeCategoryRows] = await db.query(
-      `SELECT category, COALESCE(SUM(amount), 0) AS total
-       FROM transactions
-       WHERE user_id = 1 AND type = 'income' AND transaction_date BETWEEN ? AND ?
-       GROUP BY category
-       ORDER BY total DESC
-       LIMIT 8`,
-      [range.startDate, range.endDate],
-    );
-
-    const [expenseCategoryRows] = await db.query(
-      `SELECT category, COALESCE(SUM(amount), 0) AS total
-       FROM transactions
-       WHERE user_id = 1 AND type = 'expense' AND transaction_date BETWEEN ? AND ?
-       GROUP BY category
-       ORDER BY total DESC
-       LIMIT 8`,
-      [range.startDate, range.endDate],
-    );
-
-    const [merchantRows] = await db.query(
-      `SELECT COALESCE(NULLIF(TRIM(description), ''), category, 'Lainnya') AS merchant,
-              COALESCE(SUM(amount), 0) AS total,
-              COUNT(*) AS count
-       FROM transactions
-       WHERE user_id = 1 AND type = 'expense' AND transaction_date BETWEEN ? AND ?
-       GROUP BY merchant
-       ORDER BY total DESC
-       LIMIT 8`,
-      [range.startDate, range.endDate],
-    );
+    const totalAssets = assetValues.reduce((sum, v) => sum + v, 0);
 
     const income = Number(incomeRows[0]?.total) || 0;
     const expense = Number(expenseRows[0]?.total) || 0;
@@ -1653,7 +1829,7 @@ app.get("/api/reports/overview", async (req, res) => {
       },
     });
   } catch (err) {
-    return res.status(500).json({ error: err.message, stack: err.stack });
+    return handleApiError(req, res, err, "Terjadi kesalahan pada server");
   }
 });
 
@@ -1718,7 +1894,7 @@ app.get("/api/debts", async (req, res) => {
 
     res.json(rows.map(normalizeDebtRow));
   } catch (err) {
-    return res.status(500).json({ error: err.message, stack: err.stack });
+    return handleApiError(req, res, err, "Terjadi kesalahan pada server");
   }
 });
 
@@ -1749,7 +1925,7 @@ app.get("/api/debts/installments", async (req, res) => {
       })),
     );
   } catch (err) {
-    return res.status(500).json({ error: err.message, stack: err.stack });
+    return handleApiError(req, res, err, "Terjadi kesalahan pada server");
   }
 });
 
@@ -1784,6 +1960,11 @@ app.post(
       }
 
       const debt = debtRows[0];
+
+      if (debt.status === "paid" || Number(debt.remaining_amount || 0) <= 0) {
+        await connection.rollback();
+        return res.status(400).json({ error: "Hutang ini sudah lunas." });
+      }
 
       // 2. Insert Installment Record
       await connection.query(
@@ -1838,7 +2019,7 @@ app.post(
       res.json({ success: true });
     } catch (err) {
       await connection.rollback();
-      return res.status(500).json({ error: err.message, stack: err.stack });
+      return handleApiError(req, res, err, "Terjadi kesalahan pada server");
     } finally {
       connection.release();
     }
@@ -1993,6 +2174,26 @@ app.post(
         );
       }
 
+      // Potong saldo dompet dan catat transaksi pengeluaran DP jika DP diisi pada hutang baru
+      if (dpValue > 0 && walletIdValue && elapsedMonthsValue === 0) {
+        await connection.query(
+          `UPDATE wallets SET balance = balance - ? WHERE id = ?`,
+          [dpValue, walletIdValue],
+        );
+
+        await connection.query(
+          `INSERT INTO transactions (user_id, wallet_id, type, amount, category, description, transaction_date, debt_id)
+           VALUES (1, ?, 'expense', ?, 'Uang Muka / DP', ?, ?, ?)`,
+          [
+            walletIdValue,
+            dpValue,
+            `Uang Muka (DP): ${cleanName}`,
+            startDateValue,
+            debtId,
+          ],
+        );
+      }
+
       await connection.commit();
 
       const [createdRows] = await db.query(
@@ -2010,7 +2211,7 @@ app.post(
       });
     } catch (err) {
       await connection.rollback();
-      return res.status(500).json({ error: err.message, stack: err.stack });
+      return handleApiError(req, res, err, "Terjadi kesalahan pada server");
     } finally {
       connection.release();
     }
@@ -2039,6 +2240,32 @@ app.delete(
         return res.status(404).json({ error: "Hutang tidak ditemukan" });
       }
 
+      // Balikkan efek saldo dompet dari transaksi cicilan & DP terkait hutang ini
+      const [walletAdjustments] = await connection.query(
+        `SELECT wallet_id,
+                SUM(CASE WHEN type = 'expense' THEN amount WHEN type = 'income' THEN -amount ELSE 0 END) AS reverse_delta
+           FROM transactions
+          WHERE user_id = 1 AND debt_id = ?
+          GROUP BY wallet_id`,
+        [debtId],
+      );
+
+      for (const row of walletAdjustments) {
+        const walletId = Number(row.wallet_id);
+        const reverseDelta = Number(row.reverse_delta) || 0;
+        if (!walletId || reverseDelta === 0) continue;
+
+        await connection.query(
+          `UPDATE wallets SET balance = balance + ? WHERE id = ?`,
+          [reverseDelta, walletId],
+        );
+      }
+
+      await connection.query(
+        `DELETE FROM transactions WHERE user_id = 1 AND debt_id = ?`,
+        [debtId],
+      );
+
       await connection.query(`DELETE FROM debts WHERE id = ? AND user_id = 1`, [
         debtId,
       ]);
@@ -2047,7 +2274,7 @@ app.delete(
       res.json({ success: true });
     } catch (err) {
       await connection.rollback();
-      return res.status(500).json({ error: err.message, stack: err.stack });
+      return handleApiError(req, res, err, "Terjadi kesalahan pada server");
     } finally {
       connection.release();
     }
@@ -2102,7 +2329,7 @@ app.get("/api/assets", async (req, res) => {
 
     res.json(processedAssets);
   } catch (err) {
-    return res.status(500).json({ error: err.message, stack: err.stack });
+    return handleApiError(req, res, err, "Terjadi kesalahan pada server");
   }
 });
 
@@ -2110,12 +2337,12 @@ app.post(
   "/api/assets",
   strictLimiter,
   body("ticker")
-    .optional()
+    .optional({ nullable: true, checkFalsy: true })
     .trim()
     .isLength({ max: 20 })
     .withMessage("Ticker maksimal 20 karakter"),
   body("name")
-    .optional()
+    .optional({ nullable: true, checkFalsy: true })
     .trim()
     .isLength({ max: 100 })
     .withMessage("Nama aset maksimal 100 karakter"),
@@ -2126,15 +2353,15 @@ app.post(
     .isFloat({ min: 0 })
     .withMessage("Harga beli tidak boleh negatif"),
   body("total_value")
-    .optional()
+    .optional({ nullable: true, checkFalsy: true })
     .isFloat({ min: 0 })
     .withMessage("Total nilai tidak boleh negatif"),
   body("wallet_id")
-    .optional()
+    .optional({ nullable: true, checkFalsy: true })
     .isInt({ min: 1 })
     .withMessage("Wallet ID tidak valid"),
   body("transaction_date")
-    .optional()
+    .optional({ nullable: true, checkFalsy: true })
     .isISO8601()
     .withMessage("Format tanggal tidak valid"),
   validateRequest,
@@ -2152,11 +2379,11 @@ app.post(
         wallet_id,
         transaction_date,
       } = req.body;
-      const finalTxDate =
-        transaction_date || new Date().toISOString().split("T")[0];
+      const finalTxDate = toDateOnly(transaction_date || new Date());
       const normalizedTicker =
         typeof ticker === "string" ? ticker.trim().toUpperCase() : "";
       let inferredType = normalizedTicker ? "market" : "custom";
+      const parsedWalletId = wallet_id ? Number(wallet_id) : null;
 
       // Validasi ticker jika user mengisi ticker (mode otomatis jadi market)
       let finalTicker = normalizedTicker || null;
@@ -2199,6 +2426,17 @@ app.post(
 
       await connection.beginTransaction();
 
+      if (parsedWalletId) {
+        const [walletRows] = await connection.query(
+          `SELECT id FROM wallets WHERE id = ? AND user_id = 1 LIMIT 1`,
+          [parsedWalletId],
+        );
+        if (walletRows.length === 0) {
+          await connection.rollback();
+          return res.status(404).json({ error: "Dompet tidak ditemukan" });
+        }
+      }
+
       const [result] = await connection.query(
         `INSERT INTO assets (user_id, type, ticker, name, quantity, purchase_price, total_value, broker, unit_type, wallet_id, transaction_date) 
        VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -2211,7 +2449,7 @@ app.post(
           total_value,
           broker,
           unit_type,
-          wallet_id,
+          parsedWalletId,
           finalTxDate,
         ],
       );
@@ -2219,7 +2457,7 @@ app.post(
       const assetId = result.insertId;
 
       // LOGIKA OTOMATIS: Potong Saldo Dompet jika wallet_id dipilih
-      if (wallet_id) {
+      if (parsedWalletId) {
         const amountToDeduct =
           inferredType === "market"
             ? Number(purchase_price) * Number(quantity)
@@ -2230,9 +2468,9 @@ app.post(
           `INSERT INTO transactions (user_id, wallet_id, type, amount, category, description, transaction_date, asset_id) 
          VALUES (1, ?, 'expense', ?, 'Investasi', ?, ?, ?)`,
           [
-            wallet_id,
+            parsedWalletId,
             amountToDeduct,
-            `Pembelian Aset: ${name || ticker}`,
+            `Pembelian Aset: ${name || finalTicker}`,
             finalTxDate,
             assetId,
           ],
@@ -2241,7 +2479,7 @@ app.post(
         // 2. Update Saldo Dompet
         await connection.query(
           `UPDATE wallets SET balance = balance - ? WHERE id = ?`,
-          [amountToDeduct, wallet_id],
+          [amountToDeduct, parsedWalletId],
         );
       }
 
@@ -2250,7 +2488,7 @@ app.post(
       res.json({ success: true, id: assetId });
     } catch (err) {
       await connection.rollback();
-      return res.status(500).json({ error: err.message, stack: err.stack });
+      return handleApiError(req, res, err, "Terjadi kesalahan pada server");
     } finally {
       connection.release();
     }
@@ -2314,7 +2552,7 @@ app.post(
       res.json({ success: true });
     } catch (err) {
       await connection.rollback();
-      return res.status(500).json({ error: err.message, stack: err.stack });
+      return handleApiError(req, res, err, "Terjadi kesalahan pada server");
     } finally {
       connection.release();
     }
@@ -2348,6 +2586,20 @@ app.post(
       }
       const asset = assetRows[0];
 
+      const [walletRows] = await connection.query(
+        `SELECT id FROM wallets WHERE id = ? AND user_id = 1 LIMIT 1`,
+        [wallet_id],
+      );
+      if (walletRows.length === 0) {
+        await connection.rollback();
+        return res.status(404).json({ error: "Dompet tidak ditemukan" });
+      }
+
+      if (asset.type === "market" && qtyNum !== null && qtyNum > Number(asset.quantity || 0)) {
+        await connection.rollback();
+        return res.status(400).json({ error: "Kuantitas penarikan melebihi jumlah unit yang dimiliki" });
+      }
+
       // 1. Insert Transaction (Tarik Modal)
       await connection.query(
         `INSERT INTO transactions (user_id, wallet_id, type, amount, category, description, transaction_date, asset_id) 
@@ -2374,7 +2626,7 @@ app.post(
       res.json({ success: true });
     } catch (err) {
       await connection.rollback();
-      return res.status(500).json({ error: err.message, stack: err.stack });
+      return handleApiError(req, res, err, "Terjadi kesalahan pada server");
     } finally {
       connection.release();
     }
@@ -2440,7 +2692,7 @@ app.delete(
       res.json({ success: true });
     } catch (err) {
       await connection.rollback();
-      return res.status(500).json({ error: err.message, stack: err.stack });
+      return handleApiError(req, res, err, "Terjadi kesalahan pada server");
     } finally {
       connection.release();
     }
@@ -2450,9 +2702,9 @@ app.delete(
 // ==========================================
 // CHATBOT AI WEB ENDPOINT
 // ==========================================
-app.post("/api/chat", async (req, res) => {
+app.post("/api/chat", strictLimiter, async (req, res) => {
   try {
-    const { message, history = [], pendingTx, walletId: reqWalletId, walletName: reqWalletName } = req.body;
+    const { message, file, history = [], pendingTx, walletId: reqWalletId, walletName: reqWalletName } = req.body;
 
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
@@ -2460,7 +2712,7 @@ app.post("/api/chat", async (req, res) => {
     }
 
     const userId = 1; // Default user
-    const today = new Date().toISOString().split("T")[0];
+    const today = toDateOnly(new Date());
 
     // Ambil data dompet aktif pengguna
     const [walletRows] = await db.query(
@@ -2520,8 +2772,8 @@ app.post("/api/chat", async (req, res) => {
       }
     }
 
-    if (!message) {
-      return res.status(400).json({ error: "Pesan tidak boleh kosong" });
+    if (!message && !file) {
+      return res.status(400).json({ error: "Pesan atau file lampiran tidak boleh kosong" });
     }
 
     const genAI = new GoogleGenerativeAI(apiKey);
@@ -2530,7 +2782,7 @@ app.post("/api/chat", async (req, res) => {
       ? "Riwayat Percakapan Sebelumnya:\n" + history.slice(-6).map(h => `${h.type === 'user' ? 'User' : 'AI'}: ${h.text}`).join("\n") + "\n"
       : "";
 
-    const systemInstruction = `Kamu adalah AI Assistant keuangan pribadi cerdas dan ramah di aplikasi AIFinance.
+    const systemInstruction = `Kamu adalah AI Assistant keuangan pribadi cerdas, teliti, dan ramah di aplikasi AIFinance.
 Tanggal sistem hari ini: ${today}.
 Data Keuangan Pengguna:
 - Total Saldo: Rp ${totalBalance.toLocaleString("id-ID")}
@@ -2538,8 +2790,8 @@ Data Keuangan Pengguna:
 - Rincian Saldo: ${walletContext || "Belum ada dompet"}
 
 ATURAN UTAMA:
-1. PENCATATAN TRANSAKSI:
-   - Jika pengguna ingin mencatat pengeluaran/pemasukan (misal: "beli kopi 25rb", "bensin 30000", "gaji 5jt"):
+1. PENCATATAN TRANSAKSI TEKS & SUARA:
+   - Jika pengguna ingin mencatat pengeluaran/pemasukan (misal: "beli kopi 25rb", pesan suara transkrip):
      a. Periksa apakah pengguna MENYEBUTKAN nama dompet yang cocok dengan Daftar Dompet Tersedia: [${availableWalletNames.join(", ")}].
      b. JIKA DOMPET DISEBUTKAN DAN JELAS:
         Kembalikan JSON murni:
@@ -2564,10 +2816,23 @@ ATURAN UTAMA:
           "reply": "Ingin dicatat ke dompet yang mana, bang? Pilihan: ${availableWalletNames.join(", ")}"
         }
 
-2. JIKA PENGGUNA MENJAWAB PILIHAN DOMPET DARI PERCAKAPAN SEBELUMNYA (misal sebelumnya ditanya dompet, lalu user jawab "BCA" atau "pakai Seabank"):
+2. PEMINDAIAN FOTO STRUK & DOKUMEN PDF (OCR / MULTIMODAL):
+   - Jika pengguna melampirkan foto struk belanja, nota, bukti pembayaran/transfer, atau dokumen PDF:
+     a. Lakukan analisis dan ekstraksi data secara akurat:
+        - Cari Grand Total / Total Bayar / Nominal transaksi (jadikan sebagai amount angka bulat).
+        - Cari nama merchant, toko, vendor, atau tujuan transaksi (jadikan sebagai description, misal: "Struk Indomaret", "Starbucks", "Listrik PLN").
+        - Tentukan category yang relevan.
+        - Periksa tanggal transaksi pada struk jika ada (format YYYY-MM-DD), jika tidak ada gunakan ${today}.
+        - Periksa apakah ada indikasi metode pembayaran pada struk (misal tertera "BCA", "Seabank", "Tunai/Cash") yang cocok dengan Daftar Dompet Tersedia: [${availableWalletNames.join(", ")}].
+     b. JIKA DOMPET TERTERA DI STRUK / DOKUMEN:
+        Kembalikan format "transaction" dengan wallet_name yang cocok.
+     c. JIKA DOMPET TIDAK JELAS:
+        Kembalikan format "need_wallet" dengan amount dan description yang berhasil diekstrak dari struk tersebut, dan tanyakan dompet mana yang ingin dipakai.
+
+3. JIKA PENGGUNA MENJAWAB PILIHAN DOMPET DARI PERCAKAPAN SEBELUMNYA (misal sebelumnya ditanya dompet, lalu user jawab "BCA" atau "pakai Seabank"):
    Kembalikan format "transaction" lengkap dengan menggabungkan nominal/deskripsi dari riwayat dan dompet yang dipilih user.
 
-3. TANYA JAWAB / CEK SALDO / KONSULTASI / GREETING:
+4. TANYA JAWAB / CEK SALDO / KONSULTASI / GREETING:
    Kembalikan JSON murni:
    {
      "action": "chat",
@@ -2577,8 +2842,23 @@ ATURAN UTAMA:
 KEMBALIKAN HANYA JSON MURNI TANPA MARKDOWN.`;
 
     const promptParts = [systemInstruction];
+
+    // Jika ada lampiran file (gambar struk atau dokumen PDF)
+    if (file && file.data && file.mimeType) {
+      const cleanBase64 = String(file.data).replace(/^data:[^;]+;base64,/, "").trim();
+      promptParts.push({
+        inlineData: {
+          mimeType: file.mimeType,
+          data: cleanBase64
+        }
+      });
+    }
+
     if (historyText) promptParts.push(historyText);
-    promptParts.push(`Pesan Baru Pengguna: "${message}"`);
+    const userPromptText = message 
+      ? `Pesan Pengguna: "${message}"` 
+      : (file ? "Mohon periksa dan ekstrak data transaksi dari file/foto struk terlampir ini." : "Halo");
+    promptParts.push(userPromptText);
 
     const rawText = await generateWithGeminiFast(genAI, promptParts, true);
     
@@ -2604,7 +2884,7 @@ KEMBALIKAN HANYA JSON MURNI TANPA MARKDOWN.`;
           amount: Number(parsedData.amount || 0),
           category: parsedData.category || "Lainnya",
           description: parsedData.description || message,
-          date: today,
+          date: toDateOnly(parsedData.date || today),
         },
         availableWallets: walletRows.map(w => ({
           id: w.id,
@@ -2705,6 +2985,6 @@ KEMBALIKAN HANYA JSON MURNI TANPA MARKDOWN.`;
   }
 });
 
-app.listen(port, () => {
-  console.log(`🚀 Server running on http://localhost:${port}`);
+app.listen(port, "0.0.0.0", () => {
+  console.log(`🚀 Server running on http://0.0.0.0:${port} (DB: ${db.isPostgres ? "Supabase Postgres" : "Local MySQL"})`);
 });
