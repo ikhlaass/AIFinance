@@ -3,12 +3,23 @@ import { createRoot } from "react-dom/client";
 import "./index.css";
 import {
   installNativeApiInterceptor,
+  isNativeApp,
   prefetchCoreApis,
 } from "./lib/apiConfig.js";
 import App from "./App.jsx";
 
 installNativeApiInterceptor();
 prefetchCoreApis();
+
+if (
+  import.meta.env.PROD &&
+  !isNativeApp() &&
+  "serviceWorker" in navigator
+) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  });
+}
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>

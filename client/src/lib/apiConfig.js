@@ -11,10 +11,21 @@ export function isNativeApp() {
   return Boolean(window.Capacitor?.isNativePlatform?.());
 }
 
+function normalizeApiOrigin(raw) {
+  const trimmed = String(raw || "").trim().replace(/\/+$/, "");
+  if (!trimmed) return "";
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+}
+
 export function getApiBaseUrl() {
   if (typeof window === "undefined") return "";
   const saved = window.localStorage.getItem(STORAGE_KEY)?.trim();
-  if (saved) return saved.replace(/\/+$/, "");
+  if (saved) return normalizeApiOrigin(saved);
+  // In production PWA/web builds with VITE_API_BASE_URL set, route /api/* to the cloud backend
+  if (import.meta.env.VITE_API_BASE_URL) {
+    return normalizeApiOrigin(import.meta.env.VITE_API_BASE_URL);
+  }
   return isNativeApp() ? DEFAULT_NATIVE_API_URL : "";
 }
 
