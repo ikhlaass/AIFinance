@@ -149,12 +149,13 @@ function wrapPgExecutor(client) {
 let dbExport;
 
 if (supabaseUrl) {
+  const isServerless = Boolean(process.env.VERCEL);
   const pgPool = new PgPool({
     connectionString: supabaseUrl,
     ssl: { rejectUnauthorized: false },
-    max: 12,
-    min: 2,
-    idleTimeoutMillis: 60000,
+    max: isServerless ? 3 : 12,
+    min: isServerless ? 0 : 2,
+    idleTimeoutMillis: isServerless ? 15000 : 60000,
     keepAlive: true,
     connectionTimeoutMillis: 10000,
   });

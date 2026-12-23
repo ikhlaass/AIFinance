@@ -2985,6 +2985,10 @@ KEMBALIKAN HANYA JSON MURNI TANPA MARKDOWN.`;
   }
 });
 
-app.listen(port, "0.0.0.0", () => {
-  console.log(`🚀 Server running on http://0.0.0.0:${port} (DB: ${db.isPostgres ? "Supabase Postgres" : "Local MySQL"})`);
-});
+if (!process.env.VERCEL) {
+  app.listen(port, "0.0.0.0", () => {
+    console.log(`🚀 Server running on http://0.0.0.0:${port} (DB: ${db.isPostgres ? "Supabase Postgres" : "Local MySQL"})`);
+  });
+}
+
+module.exports = app;
