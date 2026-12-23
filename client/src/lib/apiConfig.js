@@ -4,7 +4,7 @@ const apiGetCache = new Map();
 const inflightGets = new Map();
 
 export const DEFAULT_NATIVE_API_URL =
-  import.meta.env.VITE_API_BASE_URL || "http://172.125.2.80:5001";
+  import.meta.env.VITE_API_BASE_URL || "https://aimfinance.vercel.app";
 
 export function isNativeApp() {
   if (typeof window === "undefined") return false;

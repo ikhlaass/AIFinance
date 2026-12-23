@@ -5,14 +5,14 @@ import ChatbotWidget from "./ChatbotWidget";
 import {
   Plus,
   Download,
-  Menu,
+  Settings,
   LayoutDashboard,
   ReceiptText,
   Briefcase,
   HandCoins,
   PieChart,
 } from "lucide-react";
-import { NavLink, useLocation } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 
 const MOBILE_TABS = [
   { icon: LayoutDashboard, label: "Ringkas", path: "/" },
@@ -23,7 +23,6 @@ const MOBILE_TABS = [
 ];
 
 const Layout = ({ children }) => {
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [transactionToEdit, setTransactionToEdit] = useState(null);
   const location = useLocation();
@@ -83,32 +82,22 @@ const Layout = ({ children }) => {
 
   return (
     <div className="flex min-h-screen bg-bg-main text-text-main font-sans selection:bg-brand/20 w-full max-w-full overflow-x-hidden">
-      <Sidebar
-        isOpen={isSidebarOpen}
-        onClose={() => setIsSidebarOpen(false)}
-      />
+      {/* Desktop Sidebar only — mobile uses the bottom navigation bar */}
+      <Sidebar />
 
-      {/* Mobile sidebar overlay */}
-      {isSidebarOpen && (
-        <div
-          className="fixed inset-0 bg-black/40 backdrop-blur-xs z-40 lg:hidden"
-          onClick={() => setIsSidebarOpen(false)}
-        />
-      )}
-
-      <main className="flex-1 lg:ml-60 w-full max-w-full min-w-0 px-3.5 pt-4 pb-28 sm:px-6 sm:pt-6 md:p-7 md:pb-24 lg:p-9 lg:pb-12 transition-all overflow-x-hidden">
+      <main className="flex-1 lg:ml-60 w-full max-w-full min-w-0 px-3.5 pt-4 pb-28 sm:px-6 sm:pt-6 md:p-7 md:pb-28 lg:p-9 lg:pb-12 transition-all overflow-x-hidden">
         <div className="mx-auto w-full max-w-[1440px] min-w-0">
           {/* Header — Native Mobile Greeting + Desktop Header */}
           <header className="flex justify-between items-center mb-4 sm:mb-6 md:mb-7 gap-3 min-w-0">
             <div className="flex items-center gap-3 min-w-0">
-              {/* Mobile hamburger */}
-              <button
-                onClick={() => setIsSidebarOpen(true)}
-                aria-label="Buka menu"
-                className="lg:hidden w-10 h-10 flex items-center justify-center rounded-full bg-card border border-card-border text-text-soft hover:text-brand transition-all shadow-xs shrink-0"
+              {/* Mobile golden AF mark (no duplicate hamburger/sidebar) */}
+              <Link
+                to="/"
+                aria-label="Beranda AIFinance"
+                className="lg:hidden w-10 h-10 flex items-center justify-center rounded-full brand-gradient text-text-main font-black text-[12px] tracking-[-0.06em] shadow-[var(--shadow-brand)] shrink-0"
               >
-                <Menu size={18} />
-              </button>
+                AF
+              </Link>
 
               <div className="min-w-0">
                 <p className="lg:hidden text-[11px] font-semibold text-text-muted leading-none mb-1 capitalize truncate">
@@ -158,6 +147,19 @@ const Layout = ({ children }) => {
                   </span>
                 </button>
               )}
+
+              {/* Mobile Settings quick button (since sidebar is desktop-only) */}
+              <Link
+                to="/settings"
+                aria-label="Pengaturan"
+                className={`lg:hidden w-10 h-10 flex items-center justify-center rounded-full border transition-all shadow-xs shrink-0 ${
+                  location.pathname === "/settings"
+                    ? "bg-[#D96B27] border-[#D96B27] text-white"
+                    : "bg-card border-card-border text-text-soft hover:text-brand"
+                }`}
+              >
+                <Settings size={17} />
+              </Link>
             </div>
           </header>
 
