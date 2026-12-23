@@ -1130,9 +1130,8 @@ app.post(
     try {
       const { name, balance = 0 } = req.body;
 
-      // Gunakan 1 sebagai ganti 'true' untuk kompatibilitas MySQL TINYINT
       const [result] = await db.query(
-        `INSERT INTO wallets (user_id, name, balance, is_active) VALUES (1, ?, ?, 1)`,
+        `INSERT INTO wallets (user_id, name, balance, is_active) VALUES (1, ?, ?, true)`,
         [name, balance],
       );
 
@@ -2168,10 +2167,12 @@ app.post(
       }
 
       if (installmentRows.length > 0) {
-        await connection.query(
-          `INSERT INTO debt_installments (debt_id, user_id, amount, paid_at, notes) VALUES ?`,
-          [installmentRows],
-        );
+        for (const row of installmentRows) {
+          await connection.query(
+            `INSERT INTO debt_installments (debt_id, user_id, amount, paid_at, notes) VALUES (?, ?, ?, ?, ?)`,
+            row,
+          );
+        }
       }
 
       // Potong saldo dompet dan catat transaksi pengeluaran DP jika DP diisi pada hutang baru
