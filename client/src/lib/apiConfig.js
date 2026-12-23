@@ -1,10 +1,47 @@
 const STORAGE_KEY = "aifinance_api_base_url";
-const CACHE_TTL_MS = 45 * 1000;
+const SWR_CACHE_KEY = "aifinance_swr_cache_v1";
+const CACHE_TTL_MS = 60 * 1000;
 const apiGetCache = new Map();
 const inflightGets = new Map();
 
 export const DEFAULT_NATIVE_API_URL =
   import.meta.env.VITE_API_BASE_URL || "https://aimfinance.vercel.app";
+
+function hydrateSwrCache() {
+  if (typeof window === "undefined") return;
+  try {
+    const raw = window.localStorage.getItem(SWR_CACHE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    const now = Date.now();
+    Object.entries(parsed).forEach(([key, entry]) => {
+      if (entry && typeof entry.bodyText === "string" && now - entry.timestamp < 5 * 60 * 1000) {
+        apiGetCache.set(key, entry);
+      }
+    });
+  } catch {
+    // ignore storage errors
+  }
+}
+
+let persistTimer = null;
+function schedulePersistSwrCache() {
+  if (typeof window === "undefined" || persistTimer) return;
+  persistTimer = window.setTimeout(() => {
+    persistTimer = null;
+    try {
+      const obj = {};
+      apiGetCache.forEach((entry, key) => {
+        if (entry.bodyText.length < 120_000) {
+          obj[key] = entry;
+        }
+      });
+      window.localStorage.setItem(SWR_CACHE_KEY, JSON.stringify(obj));
+    } catch {
+      // ignore quota errors
+    }
+  }, 400);
+}
 
 export function isNativeApp() {
   if (typeof window === "undefined") return false;
@@ -43,6 +80,13 @@ export function setApiBaseUrl(nextUrl) {
 
 export function clearApiCache() {
   apiGetCache.clear();
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.removeItem(SWR_CACHE_KEY);
+    } catch {
+      // ignore
+    }
+  }
 }
 
 function shouldCacheGet(urlStr, method) {
@@ -61,10 +105,47 @@ function buildCachedResponse(entry) {
   });
 }
 
+function fetchAndStore(originalFetch, finalInput, init, cacheKey) {
+  if (inflightGets.has(cacheKey)) {
+    return inflightGets.get(cacheKey);
+  }
+
+  // Never forward a caller's AbortSignal into the shared in-flight fetch,
+  // otherwise React StrictMode's unmount abort cancels both callers.
+  const sharedInit = init ? { ...init } : {};
+  if ("signal" in sharedInit) {
+    delete sharedInit.signal;
+  }
+
+  const pending = originalFetch(finalInput, sharedInit)
+    .then(async (res) => {
+      const bodyText = await res.text();
+      const entry = {
+        bodyText,
+        status: res.status,
+        statusText: res.statusText,
+        contentType: res.headers.get("Content-Type") || "application/json",
+        timestamp: Date.now(),
+      };
+      if (res.ok) {
+        apiGetCache.set(cacheKey, entry);
+        schedulePersistSwrCache();
+      }
+      return entry;
+    })
+    .finally(() => {
+      inflightGets.delete(cacheKey);
+    });
+
+  inflightGets.set(cacheKey, pending);
+  return pending;
+}
+
 export function installNativeApiInterceptor() {
   if (typeof window === "undefined" || window.__aifinanceFetchPatched) return;
   window.__aifinanceFetchPatched = true;
 
+  hydrateSwrCache();
   const originalFetch = window.fetch.bind(window);
 
   // Clear cache whenever app signals data mutations
@@ -108,47 +189,19 @@ export function installNativeApiInterceptor() {
       }
     }
 
-    // Instant in-memory cache + in-flight deduplication for GET /api/...
+    // Stale-While-Revalidate cache + in-flight deduplication for GET /api/...
     if (shouldCacheGet(urlStr, method)) {
       const now = Date.now();
       const cached = apiGetCache.get(urlStr);
-      if (cached && now - cached.timestamp < CACHE_TTL_MS) {
+      if (cached) {
+        // Serve instantly (0ms), and refresh silently in background if stale
+        if (now - cached.timestamp >= CACHE_TTL_MS) {
+          fetchAndStore(originalFetch, finalInput, init, urlStr).catch(() => {});
+        }
         return buildCachedResponse(cached);
       }
 
-      if (inflightGets.has(urlStr)) {
-        const entry = await inflightGets.get(urlStr);
-        return buildCachedResponse(entry);
-      }
-
-      // Never forward a caller's AbortSignal into the shared in-flight fetch,
-      // otherwise React StrictMode's unmount abort cancels both callers.
-      const sharedInit = init ? { ...init } : {};
-      if ("signal" in sharedInit) {
-        delete sharedInit.signal;
-      }
-
-      const pending = originalFetch(finalInput, sharedInit)
-        .then(async (res) => {
-          const bodyText = await res.text();
-          const entry = {
-            bodyText,
-            status: res.status,
-            statusText: res.statusText,
-            contentType: res.headers.get("Content-Type") || "application/json",
-            timestamp: Date.now(),
-          };
-          if (res.ok) {
-            apiGetCache.set(urlStr, entry);
-          }
-          return entry;
-        })
-        .finally(() => {
-          inflightGets.delete(urlStr);
-        });
-
-      inflightGets.set(urlStr, pending);
-      const entry = await pending;
+      const entry = await fetchAndStore(originalFetch, finalInput, init, urlStr);
       return buildCachedResponse(entry);
     }
 
@@ -159,26 +212,24 @@ export function installNativeApiInterceptor() {
 export function prefetchCoreApis() {
   if (typeof window === "undefined") return;
   const endpoints = [
-    "/api/dashboard/summary",
-    "/api/wallets",
     "/api/transactions",
-    "/api/trends",
-    "/api/categories/expense",
-    "/api/categories/income",
     "/api/assets",
     "/api/debts",
     "/api/debts/installments?limit=6",
     "/api/reports/overview?period=this-month",
-    "/api/settings/overview",
   ];
-  const run = () => {
-    endpoints.forEach((ep) => {
-      window.fetch(ep).catch(() => {});
-    });
-  };
-  if (typeof window.requestIdleCallback === "function") {
-    window.requestIdleCallback(run, { timeout: 2000 });
-  } else {
-    window.setTimeout(run, 800);
-  }
+
+  // Wait until the active screen finishes loading so we never flood serverless DB connections
+  window.setTimeout(async () => {
+    for (const ep of endpoints) {
+      const base = getApiBaseUrl();
+      const key = base ? `${base}${ep}` : ep;
+      if (apiGetCache.has(key)) continue;
+      try {
+        await window.fetch(ep);
+      } catch {
+        // ignore prefetch errors
+      }
+    }
+  }, 2500);
 }

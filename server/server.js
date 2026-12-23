@@ -15,7 +15,7 @@ const app = express();
 const port = process.env.PORT || 5000;
 
 const USD_TO_IDR_RATE = Number(process.env.USD_TO_IDR_RATE) || 15800;
-const MARKET_QUOTE_TTL_MS = Number(process.env.MARKET_QUOTE_TTL_MS) || 120000;
+const MARKET_QUOTE_TTL_MS = Number(process.env.MARKET_QUOTE_TTL_MS) || 600000;
 const marketQuoteCache = new Map();
 const CURATED_TICKER_SUGGESTIONS = [
   { symbol: "XAUUSD=X", name: "Gold Spot (XAU/USD)", exchange: "Forex" },

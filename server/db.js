@@ -150,12 +150,19 @@ let dbExport;
 
 if (supabaseUrl) {
   const isServerless = Boolean(process.env.VERCEL);
+  // On Vercel serverless, automatically switch Supabase Session Pooler (:5432)
+  // to Transaction Pooler (:6543) to avoid MaxClientsInSessionMode 500 errors.
+  const effectivePgUrl =
+    isServerless && /pooler\.supabase\.com:5432\//i.test(supabaseUrl)
+      ? supabaseUrl.replace(/:5432\//i, ":6543/")
+      : supabaseUrl;
+
   const pgPool = new PgPool({
-    connectionString: supabaseUrl,
+    connectionString: effectivePgUrl,
     ssl: { rejectUnauthorized: false },
-    max: isServerless ? 3 : 12,
+    max: isServerless ? 2 : 12,
     min: isServerless ? 0 : 2,
-    idleTimeoutMillis: isServerless ? 15000 : 60000,
+    idleTimeoutMillis: isServerless ? 10000 : 60000,
     keepAlive: true,
     connectionTimeoutMillis: 10000,
   });
