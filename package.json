@@ -11,7 +11,6 @@
     "express": "^5.2.1",
     "express-rate-limit": "^8.4.1",
     "express-validator": "^7.3.2",
-    "mysql2": "^3.20.0",
     "pg": "^8.23.1",
     "yahoo-finance2": "^3.14.0"
   }

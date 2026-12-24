@@ -250,14 +250,14 @@ app.get("/", (req, res) => {
   res.json({
     service: "AIFinance API",
     status: "ok",
-    database: db.isPostgres ? "supabase-postgres" : "local-mysql",
+    database: "supabase-postgres",
   });
 });
 
 app.get("/health", async (req, res) => {
   try {
     await db.query("SELECT 1");
-    res.json({ ok: true, database: db.isPostgres ? "postgres" : "mysql" });
+    res.json({ ok: true, database: "postgres" });
   } catch (err) {
     res.status(503).json({ ok: false, error: err.message });
   }
@@ -304,32 +304,6 @@ function handleApiError(req, res, err, message = "Database error") {
   return res.status(500).json({ error: message });
 }
 
-async function ensureUserSettingsTable() {
-  await db.query(`
-    CREATE TABLE IF NOT EXISTS user_settings (
-      id INT AUTO_INCREMENT PRIMARY KEY,
-      user_id INT NOT NULL UNIQUE,
-      monthly_budget DECIMAL(15,2) NOT NULL DEFAULT 0,
-      annual_investment_target DECIMAL(15,2) NOT NULL DEFAULT 0,
-      language VARCHAR(10) NOT NULL DEFAULT 'id',
-      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-    )
-  `);
-}
-
-async function ensureAiPendingTable() {
-  await db.query(`
-    CREATE TABLE IF NOT EXISTS ai_pending_assignments (
-      id INT AUTO_INCREMENT PRIMARY KEY,
-      user_id INT NOT NULL,
-      payload JSON NOT NULL,
-      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-      INDEX idx_ai_pending_user_created_at (user_id, created_at)
-    )
-  `);
-}
-
 function normalizeWalletText(value) {
   return String(value || "")
     .toLowerCase()
@@ -350,7 +324,7 @@ async function getWalletCandidates(userId, payload) {
   const category = String(payload?.category || "").trim();
 
   const [walletRows] = await db.query(
-    `SELECT id, name, balance FROM wallets WHERE user_id = ? AND is_active = 1`,
+    `SELECT id, name, balance FROM wallets WHERE user_id = ? AND is_active = TRUE`,
     [userId],
   );
 
@@ -538,33 +512,7 @@ async function applyTransactionToWallet(userId, walletId, payload) {
   return result.insertId;
 }
 
-async function ensureAiAssignmentLogsTable() {
-  await db.query(`
-    CREATE TABLE IF NOT EXISTS ai_assignment_logs (
-      id INT AUTO_INCREMENT PRIMARY KEY,
-      user_id INT NOT NULL,
-      transaction_id INT,
-      pending_assignment_id INT,
-      method VARCHAR(50) NOT NULL,
-      amount DECIMAL(15,2) NOT NULL,
-      category VARCHAR(100),
-      description TEXT,
-      chosen_wallet_id INT,
-      confidence DECIMAL(5,4) NOT NULL DEFAULT 0,
-      reason VARCHAR(255),
-      candidates JSON,
-      source VARCHAR(50),
-      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-      INDEX idx_ai_assignment_logs_user (user_id),
-      INDEX idx_ai_assignment_logs_created_at (created_at),
-      INDEX idx_ai_assignment_logs_method (method)
-    )
-  `);
-}
-
 async function logAssignmentDecision(logEntry) {
-  await ensureAiAssignmentLogsTable();
   const {
     userId = 1,
     transactionId = null,
@@ -619,8 +567,6 @@ app.post(
       const userId = 1; // single-user mode for now
       const payload = normalizeTransactionPayload(req.body.payload || {});
       const chosenWalletId = Number(req.body.chosenWalletId || 0) || null;
-
-      await ensureAiPendingTable();
 
       // If chosenWalletId provided, apply immediately
       if (chosenWalletId) {
@@ -796,8 +742,6 @@ app.get("/api/ai/assignment-logs", async (req, res) => {
     const limit = Math.min(100, Number(req.query.limit) || 50);
     const offset = Math.max(0, Number(req.query.offset) || 0);
 
-    await ensureAiAssignmentLogsTable();
-
     const [logs] = await db.query(
       `SELECT id, method, amount, category, description, chosen_wallet_id, confidence, reason, 
               candidates, source, created_at
@@ -850,10 +794,9 @@ async function getOrCreateUserSettings(userId = 1) {
   );
   if (rows.length > 0) return rows[0];
 
-  await ensureUserSettingsTable();
   await db.query(
     `INSERT INTO user_settings (user_id) VALUES (?)
-     ON DUPLICATE KEY UPDATE user_id = user_id`,
+     ON CONFLICT (user_id) DO NOTHING`,
     [userId],
   );
   return {
@@ -923,11 +866,10 @@ app.post(
   async (req, res) => {
     try {
       const monthlyBudget = Number(req.body.monthlyBudget || 0);
-      await ensureUserSettingsTable();
       await db.query(
         `INSERT INTO user_settings (user_id, monthly_budget)
          VALUES (1, ?)
-         ON DUPLICATE KEY UPDATE monthly_budget = VALUES(monthly_budget)`,
+         ON CONFLICT (user_id) DO UPDATE SET monthly_budget = EXCLUDED.monthly_budget`,
         [monthlyBudget],
       );
       return res.json({ success: true });
@@ -947,11 +889,10 @@ app.post(
   async (req, res) => {
     try {
       const annualTarget = Number(req.body.annualTarget || 0);
-      await ensureUserSettingsTable();
       await db.query(
         `INSERT INTO user_settings (user_id, annual_investment_target)
          VALUES (1, ?)
-         ON DUPLICATE KEY UPDATE annual_investment_target = VALUES(annual_investment_target)`,
+         ON CONFLICT (user_id) DO UPDATE SET annual_investment_target = EXCLUDED.annual_investment_target`,
         [annualTarget],
       );
       return res.json({ success: true });
@@ -972,11 +913,10 @@ app.post(
   async (req, res) => {
     try {
       const language = String(req.body.language || "id").trim();
-      await ensureUserSettingsTable();
       await db.query(
         `INSERT INTO user_settings (user_id, language)
          VALUES (1, ?)
-         ON DUPLICATE KEY UPDATE language = VALUES(language)`,
+         ON CONFLICT (user_id) DO UPDATE SET language = EXCLUDED.language`,
         [language],
       );
       return res.json({ success: true });
@@ -1002,17 +942,15 @@ app.get("/api/dashboard/summary", async (req, res) => {
       db.query(
         `SELECT COALESCE(SUM(amount), 0) as total FROM transactions 
          WHERE user_id = 1 AND type = 'income' 
-           AND YEAR(transaction_date) = YEAR(CURRENT_DATE()) 
-           AND MONTH(transaction_date) = MONTH(CURRENT_DATE())`,
+           AND DATE_TRUNC('month', transaction_date) = DATE_TRUNC('month', CURRENT_DATE)`,
       ),
       db.query(
         `SELECT COALESCE(SUM(amount), 0) as total FROM transactions 
          WHERE user_id = 1 AND type = 'expense' 
-           AND YEAR(transaction_date) = YEAR(CURRENT_DATE()) 
-           AND MONTH(transaction_date) = MONTH(CURRENT_DATE())`,
+           AND DATE_TRUNC('month', transaction_date) = DATE_TRUNC('month', CURRENT_DATE)`,
       ),
       db.query(
-        `SELECT COALESCE(SUM(balance), 0) as total FROM wallets WHERE user_id = 1 AND is_active = 1`,
+        `SELECT COALESCE(SUM(balance), 0) as total FROM wallets WHERE user_id = 1 AND is_active = TRUE`,
       ),
       db.query(
         `SELECT COALESCE(SUM(remaining_amount), 0) as total FROM debts WHERE user_id = 1 AND status = 'active'`,
@@ -1307,7 +1245,7 @@ app.post(
       await connection.beginTransaction();
 
       const [walletRows] = await connection.query(
-        `SELECT id, name FROM wallets WHERE user_id = 1 AND is_active = 1`,
+        `SELECT id, name FROM wallets WHERE user_id = 1 AND is_active = TRUE`,
       );
       if (walletRows.length === 0) {
         await connection.rollback();
@@ -1570,7 +1508,7 @@ app.put(
 app.get("/api/trends", async (req, res) => {
   try {
     const [rows] = await db.query(
-      `SELECT DATE_FORMAT(raw_date, '%d/%m') as date, total
+      `SELECT TO_CHAR(raw_date, 'DD/MM') as date, total
        FROM (
          SELECT transaction_date as raw_date, SUM(amount) as total
          FROM transactions
@@ -1605,7 +1543,7 @@ app.get("/api/categories/:type", async (req, res) => {
        FROM transactions
        WHERE user_id = 1
          AND type = ?
-         AND transaction_date >= DATE_SUB(CURDATE(), INTERVAL ? DAY)
+         AND transaction_date >= (CURRENT_DATE - (?::int * INTERVAL '1 day'))
        GROUP BY category
        ORDER BY total DESC
        LIMIT ?`,
@@ -1666,7 +1604,7 @@ app.get("/api/reports/overview", async (req, res) => {
       db.query(
         `SELECT COALESCE(SUM(balance), 0) AS total
          FROM wallets
-         WHERE user_id = 1 AND is_active = 1`,
+         WHERE user_id = 1 AND is_active = TRUE`,
       ),
       db.query(
         `SELECT COALESCE(SUM(remaining_amount), 0) AS total
@@ -1679,7 +1617,7 @@ app.get("/api/reports/overview", async (req, res) => {
          WHERE user_id = 1`,
       ),
       db.query(
-        `SELECT DATE_FORMAT(transaction_date, '%Y-%m') AS ym,
+        `SELECT TO_CHAR(transaction_date, 'YYYY-MM') AS ym,
                 SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END) AS income,
                 SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END) AS expense
          FROM transactions
@@ -1689,7 +1627,7 @@ app.get("/api/reports/overview", async (req, res) => {
         [range.startDate, range.endDate],
       ),
       db.query(
-        `SELECT DATE_FORMAT(DATE(COALESCE(transaction_date, created_at)), '%Y-%m') AS ym,
+        `SELECT TO_CHAR(DATE(COALESCE(transaction_date, created_at)), 'YYYY-MM') AS ym,
                 COALESCE(SUM(
                   CASE
                     WHEN type = 'market' THEN quantity * purchase_price
@@ -1887,7 +1825,7 @@ app.get("/api/debts", async (req, res) => {
        FROM debts d
        LEFT JOIN wallets w ON w.id = d.wallet_id
        WHERE d.user_id = 1
-         AND NOT (d.status = 'paid' AND d.updated_at < DATE_SUB(NOW(), INTERVAL 7 DAY))
+         AND NOT (d.status = 'paid' AND d.updated_at < (NOW() - INTERVAL '7 days'))
        ORDER BY d.created_at DESC, d.id DESC`,
     );
 
@@ -2717,7 +2655,7 @@ app.post("/api/chat", strictLimiter, async (req, res) => {
 
     // Ambil data dompet aktif pengguna
     const [walletRows] = await db.query(
-      "SELECT id, name, balance FROM wallets WHERE user_id = ? AND is_active = 1",
+      "SELECT id, name, balance FROM wallets WHERE user_id = ? AND is_active = TRUE",
       [userId]
     );
     const totalBalance = walletRows.reduce((sum, w) => sum + Number(w.balance || 0), 0);
@@ -2988,7 +2926,7 @@ KEMBALIKAN HANYA JSON MURNI TANPA MARKDOWN.`;
 
 if (!process.env.VERCEL) {
   app.listen(port, "0.0.0.0", () => {
-    console.log(`🚀 Server running on http://0.0.0.0:${port} (DB: ${db.isPostgres ? "Supabase Postgres" : "Local MySQL"})`);
+    console.log(`🚀 Server running on http://0.0.0.0:${port} (DB: Supabase Postgres)`);
   });
 }
 
